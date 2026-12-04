@@ -1802,6 +1802,7 @@ local function buildCPU(S)
     end
 
     -- ---- running ----
+    S.dmaDebt = 0                   -- cycles a bulk copy kept the processor waiting, charged to the next stretch
     S.key, S.cyc, S.stopAt, S.halted = 134217728, 0, 0, false
     function S.runCPU(untilCyc)
         local blocks = blocks
@@ -1826,6 +1827,8 @@ local function buildCPU(S)
             if prof then prof[key] = (prof[key] or 0) + c end
             key = k
             cyc = cyc + c
+            local dd = S.dmaDebt
+            if dd > 0 then cyc = cyc + dd S.dmaDebt = 0 end
             if waiting then
                 if waiting == 2 then S.waitRAM = true end
                 if cyc < S.stopAt then
@@ -3807,6 +3810,10 @@ local function buildSystem(S)
     local dSrc, dDst, dCnt, dOn = { [0] = 0, 0, 0, 0 }, { [0] = 0, 0, 0, 0 }, { [0] = 0, 0, 0, 0 }, { [0] = false, false, false, false }
     local function dmaRun(i)
         local ctl = io[0xBA + i * 12]
+        -- The processor waits while a copy runs: about 2 cycles to start, then each 16-bit or 32-bit unit read and
+        -- written. Games time their loading around this (Grand Theft Auto Advance loads code over a sound buffer
+        -- and counts on the copy taking long enough that the sound routine has already run that frame).
+        S.dmaDebt = S.dmaDebt + 2 + dCnt[i] * ((floor(ctl / 1024) % 2 == 1) and 4 or 2)
         S.waitRAM = false               -- (a copy may have changed whatever a waiting game is watching)
         local count = dCnt[i]
         local wide = floor(ctl / 1024) % 2 == 1
@@ -4086,6 +4093,7 @@ local function buildSystem(S)
             end
             if S.halted or S.waitRAM then
                 -- nothing to do until something happens: skip ahead
+                S.dmaDebt = 0               -- (a processor that is waiting anyway loses nothing to a copy)
                 local to = target
                 if nextAlarm < to then to = nextAlarm end
                 S.idle = S.idle + (to - S.cyc)
