@@ -2282,7 +2282,8 @@ function GB.new(cfg)
   end
   ops[0xD3] = function()
     local at = pc - 1
-    local bp = breaks[((at < 0x4000) and 0 or romBank) * 65536 + at]
+    -- (0.27: a game may select a bank by a number past the end of its cartridge, which is the same bank again)
+    local bp = breaks[((at < 0x4000) and 0 or romBank % numBanks) * 65536 + at]
     if not bp then return 4 end
     local to = bp.fn(a, b, c, d, e, h, l)
     if type(to) == "number" then pc = to return 8 end

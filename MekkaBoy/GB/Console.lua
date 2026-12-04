@@ -673,6 +673,7 @@ local function start(fresh)
     pictureEvery, sinceDrawn = 1, 0
     applyPalette()
     applyCheats()
+    local resumeSong = nil      -- (0.27: the song the game was in when the resume point was kept; see MB.Sound.Song)
     if sys.states and not fresh and MB.Opt("resume", true) then
         local states = gameStates()
         local st = states.resume
@@ -685,6 +686,7 @@ local function start(fresh)
             local ok2, good, why = pcall(function() return machine.loadState(sys.unpack(st)) end)
             if ok2 and good then
                 if sys.loaded then sys.loaded(machine) end
+                if type(st) == "table" then resumeSong = st.song end
                 word = nil          -- (it carries on from where it was: no need to say which save is in)
             else
                 states.resume, states.resumeRev = nil, nil
@@ -698,6 +700,7 @@ local function start(fresh)
         buildScreen()
     end
     MB.Sound.Attach(machine, saveKey)
+    if resumeSong ~= nil then MB.Sound.Resync(resumeSong) end
     if MB.OnGameAttached then pcall(MB.OnGameAttached, saveKey, sys.kind) end       -- (0.25: no pack yet? say how)
     if MB.Link and MB.Link.MachineChanged then MB.Link.MachineChanged(sys.kind ~= "native" and machine or nil) end
     if MB.Ghosts then MB.Ghosts.MachineChanged(machine, sys.kind) end
@@ -714,6 +717,7 @@ function MB.SaveGame()
     local states = gameStates()
     if MB.Opt("resume", true) then
         local ok, st = pcall(function() return sys.pack(machine.saveState()) end)
+        if ok and type(st) == "table" and MB.Sound.Song then st.song = MB.Sound.Song() end
         if ok then states.resume, states.resumeRev = st, MB.BatteryRev(storeKey or saveKey)
         else states.resume, states.resumeRev = nil, nil end         -- (an old one would be older than the save just kept)
     elseif states.resume then
@@ -783,6 +787,7 @@ local function saveSlot(n)
     if not ok then flash("Could not save") MB.DB().lastError = { game = saveKey, error = "valve: " .. tostring(st):sub(1, 400) } return end
     st.when = date and date("%b %d %H:%M") or ""
     st.record = gameRecord()                       -- (nil for a game without the hint)
+    if MB.Sound.Song then st.song = MB.Sound.Song() end     -- (0.27: for a game whose memory does not say which song it is in)
     gameStates()[n] = st
     flash(("Saved to valve %d"):format(n))
 end
@@ -806,7 +811,7 @@ local function loadSlot(n)
         history, lastSnap = {}, nil
         pcall(machine.runFrame, true)
         present()
-        MB.Sound.Resync()
+        MB.Sound.Resync(st.song)
         flash(("Loaded valve %d"):format(n))
     else
         flash("Could not load: " .. tostring(ok and why or good))

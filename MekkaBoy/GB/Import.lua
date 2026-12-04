@@ -506,9 +506,9 @@ local function build()
     else
         line(-40, "|cffffd100Step 1.|r Open the file Workshop.html in your web browser. It is in the MekkaBoy folder, inside the game's Interface\\AddOns folder.")
     end
-    line(-102, "|cffffd100Step 2.|r Drop your game on that page and press Copy the code.")
-    line(-122, "|cffffd100Step 3.|r Click the box below and press Ctrl+V. A big game can freeze the screen for a second or two while it arrives.")
-    win.advance = line(-156, "|cffa0a0a0A Game Boy Advance game is too big to paste: the same page makes a cartridge folder for it and tells you where it goes.|r")
+    line(-102, "|cffffd100Step 2.|r Drop your game there and press Make the cartridge.")
+    line(-122, "|cffffd100Step 3.|r Put the folder it saves in Interface\\AddOns and restart the game.")
+    win.advance = line(-156, "|cffa0a0a0The folder has the game and its sound. Or, for a Game Boy game without sound: Copy a code instead on that page, then click the box below and press Ctrl+V. It plays at once.|r")
     local box = field(-188)
     box:SetMaxBytes(256)                 -- the box only shows the start; the rest is caught as it is typed in
     win.box = box

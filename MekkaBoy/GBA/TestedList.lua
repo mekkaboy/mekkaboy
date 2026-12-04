@@ -4,7 +4,7 @@
 -- been played at length; "stops" = does not run yet. weight: how heavy the game is for the console, 1 (lightest) to 10; cost is
 -- the measurement behind it (work per frame against the lightest game we know).
 -- sound: "exact" / "shared" = a soundtrack pack can be recorded from your own game with Tools/soundpack_gba.py
--- (see the README); "own" = the game has a music program of its own and stays silent.
+-- (see the README); "own" = the game has a music program of its own (since 0.27 the Workshop looks for it).
 local _, MB = ...
 MB.TestedList = {
     ["MBAA-0"] = { name = "Azeroth Adventurers", id = "ADVENTURERS", status = "played", weight = 1, cost = 0.4, chip = "sram", sound = "native", checked = "2026-10-14", version = "0.16.0" },

@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Adds a game you own to MekkaBoy, and tells you first what to expect of it.
 
-    python3 addgame.py "My Game.gba"              # look at the game, say what to expect, make its cartridge
-    python3 addgame.py "My Game.gba" --sound      # ... and record its songs and sounds too (takes minutes)
+    python3 addgame.py "My Game.gba"              # look at the game, make its cartridge, and record its sound
+    python3 addgame.py "My Game.gba" --no-sound   # ... the cartridge only, silent (quick)
     python3 addgame.py "My Game.gba" --look       # only look and tell; make nothing
+
+(The Workshop, workshop.mekkaboy.com, does all this in a browser with nothing to install, and also finds the music
+of Game Boy games this tool has no recipe for.)
 
   --id      the cartridge's id: what /mb cart takes, and what its saves are kept under (default: ours for a
             game we know, else the title inside the game)
@@ -78,8 +81,8 @@ def report(info, out=print):
     if info['chip']: out('  Saving:  yes (%s).' % info['chipWords'])
     else: out('  Saving:  no save chip found in it: a game with passwords, or one that does not save.')
     s = info['sound']
-    if s['kind'] == 'exact': out('  Sound:   yes, songs, sounds and cries, recorded from your own game: add --sound (about half an hour).')
-    elif s['kind'] == 'shared': out('  Sound:   yes, recorded from your own game: add --sound (%d songs and sounds; some minutes, and 40 to 120 MB).' % s['entries'])
+    if s['kind'] == 'exact': out('  Sound:   yes, songs, sounds and cries, recorded from your own game (about half an hour).')
+    elif s['kind'] == 'shared': out('  Sound:   yes, recorded from your own game (%d songs and sounds; some minutes, and 40 to 120 MB).' % s['entries'])
     else: out('  Sound:   none. This game has a music program of its own, which cannot be recorded this way: it plays silently.')
     if e and e['status'] != 'stops': out('  Speed:   %s.' % weight(e))
     else: out('  Speed:   not measured. Games that move the whole picture all the time (racing, fast platformers) run slower.')
@@ -88,7 +91,8 @@ def report(info, out=print):
 def main():
     ap = argparse.ArgumentParser(description='Add a game you own to MekkaBoy.')
     ap.add_argument('rom'); ap.add_argument('--id'); ap.add_argument('--name'); ap.add_argument('--addons')
-    ap.add_argument('--sound', action='store_true', help='also record the game\'s songs and sounds')
+    ap.add_argument('--no-sound', dest='sound', action='store_false', help='make the cartridge only, without recording its sound')
+    ap.add_argument('--sound', dest='sound', action='store_true', help=argparse.SUPPRESS)    # (the default now; kept for old notes)
     ap.add_argument('--look', action='store_true', help='only look at the game and say what to expect')
     ap.add_argument('--replace', action='store_true', help='make the cartridge again even if one with this id is there')
     a = ap.parse_args()
@@ -99,7 +103,24 @@ def main():
         cmd = [sys.executable, os.path.join(HERE, 'rom2lua.py'), a.rom, '--addons', addons]
         if a.id: cmd += ['--id', a.id]
         if a.name: cmd += ['--name', a.name]
-        sys.exit(subprocess.call(cmd))
+        rc = subprocess.call(cmd)
+        if rc != 0 or not a.sound: sys.exit(rc)
+        import hashlib
+        try:
+            import soundpack
+            recipe = hashlib.sha1(open(a.rom, 'rb').read()).hexdigest() in soundpack.PROFILES
+        except Exception:
+            recipe = None
+        if recipe is False:
+            print('No sound recorded: this tool only knows the Pokemon games\' music. The Workshop (workshop.mekkaboy.com) finds other games\' music: pick the file there for the cartridge with sound.')
+            sys.exit(0)
+        print('Recording its songs and sounds: this takes a while...', flush=True)
+        cmd = [sys.executable, os.path.join(HERE, 'soundpack.py'), a.rom, '--addons', addons]
+        if a.id: cmd += ['--id', a.id]
+        if subprocess.call(cmd) != 0:
+            print('The recording did not finish (it needs the Python packages numpy, scipy and soundfile). The cartridge itself is fine and plays silently; the Workshop records it with nothing to install.')
+        print('Restart the game client fully, then: /mb cart')
+        sys.exit(0)
     rom = open(a.rom, 'rb').read()
     if len(rom) < 0xC0 or rom[0xB2] != 0x96: sys.exit('%s does not look like a Game Boy Advance game.' % a.rom)
     info = look(rom, a.rom)
@@ -135,7 +156,7 @@ def main():
             cmd = [sys.executable, os.path.join(HERE, 'soundpack_gba.py'), a.rom, '--addons', addons]
             if info['sound']['kind'] == 'shared': cmd += ['--cart', info['id']]
             if subprocess.call(cmd) != 0:
-                print('The recording did not finish (it needs the Python packages lupa, numpy, scipy and soundfile). The cartridge itself is fine and plays silently.')
+                print('The recording did not finish (it needs the Python packages lupa, numpy, scipy and soundfile). The cartridge itself is fine and plays silently; the Workshop records it with nothing to install.')
     print('Restart the game client fully, then: /mb cart %s' % info['id'].lower())
 
 if __name__ == '__main__':

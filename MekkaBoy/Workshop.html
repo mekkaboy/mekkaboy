@@ -104,6 +104,10 @@ progress::-webkit-progress-value { background: var(--gold); border-radius: 6px; 
 progress::-moz-progress-bar { background: var(--gold); border-radius: 6px; }
 .status { font-family: 'JetBrains Mono', monospace; font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
 .said.bad { color: var(--warn); }
+button.link { background: none; border: 0; padding: 0; color: var(--gold); text-decoration: underline; font: inherit; font-weight: 500; cursor: pointer; min-height: 0; }
+button.link:disabled { background: none; color: var(--faint); }
+button.link:hover { color: var(--ink); }
+.quiet { font-size: 14px; color: var(--muted); margin-top: 12px; }
 @media (prefers-reduced-motion: reduce) { .cart { transition: none; } }
 </style>
 </head>
@@ -137,7 +141,7 @@ progress::-moz-progress-bar { background: var(--gold); border-radius: 6px; }
     </div>
     <div class="arrow" id="arrow">Step 1</div>
   </label>
-  <p class="private">Your game never leaves this computer. The page does all the work in your browser and sends nothing anywhere. Game Boy and Game Boy Color games become a code; Advance games are too big to paste and become a folder instead.</p>
+  <p class="private">Your game never leaves this computer. The page does all the work in your browser and sends nothing anywhere. The game becomes a cartridge folder for your AddOns, with its sound inside when the Workshop can record it.</p>
 
   <p class="note warn" id="problem" hidden></p>
   <p class="note" id="soundNote" hidden></p>
@@ -166,60 +170,34 @@ progress::-moz-progress-bar { background: var(--gold); border-radius: 6px; }
   </ol>
 
   <ol class="steps" id="stepsCart" hidden>
-    <li id="stepSave">
-      <h2>Save the cartridge folder</h2>
-      <p>A Game Boy Advance game is too big to paste, so it becomes a folder of its own, saved as one zip file.</p>
+    <li id="stepMake">
+      <h2>Make the cartridge</h2>
+      <p id="makeSays">Looking at the game&hellip;</p>
       <label class="name" for="advName">Name on the shelf
         <input type="text" id="advName" maxlength="60" placeholder="Your game's name">
       </label>
-      <button id="save">Save the cartridge folder</button>
-      <div class="said" id="advSaid" aria-live="polite"></div>
+      <div class="buttons">
+        <button id="make">Make the cartridge</button>
+        <button id="makeStop" class="second" hidden>Stop</button>
+        <button id="makeSave" class="second" hidden>Save now with what is recorded</button>
+      </div>
+      <progress id="makeBar" max="1" value="0" hidden aria-label="Progress"></progress>
+      <div class="status" id="makeStatus" hidden></div>
+      <div class="said" id="advSaid" role="status" aria-live="polite"></div>
+      <p class="note" id="makeKeep" hidden>Keep this tab open until it is done. You can use other tabs and programs meanwhile. If the tab closes, pick the same file again and it carries on from where it stopped.</p>
+      <p class="quiet" id="makeQuiet" hidden><button id="saveSilent" class="link">Save it now without sound</button> <span id="makeQuietWhy"></span></p>
     </li>
-    <li id="stepPut">
+    <li id="stepPut" class="waiting">
       <h2>Put it with your addons</h2>
       <ul class="keys">
         <li>Close the game.</li>
-        <li>Open the zip you just saved. Inside is one folder, <code id="advFolder">MekkaBoy_Cart</code>. Put it in <code>Interface\AddOns</code> next to the <code>MekkaBoy</code> folder, not inside it. If your unzipper wrapped it in a folder of its own, move it up one level: the <code>.toc</code> file must sit directly inside <code>MekkaBoy_Cart&hellip;</code>.</li>
-        <li>Start the game again (a full start, not <code>/reload</code>) and type <code id="advCommand">/mb cart</code>, or pick the game from the shelf.</li>
+        <li>Open the zip you just saved. Inside is one folder, <code id="advFolder">MekkaBoy_Cart</code>. Put it in <code>Interface\AddOns</code> next to the <code>MekkaBoy</code> folder, not inside it. If your unzipper wrapped it in a folder of its own, move it up one level: the <code>.toc</code> file must sit directly inside <code>MekkaBoy_Cart&hellip;</code>. If a folder of that name is there already, replace it.</li>
+        <li>Start the game again (a full start, not <code>/reload</code>: the game client only finds new files when it starts) and type <code id="advCommand">/mb cart</code>, or pick the game from the shelf.</li>
       </ul>
-      <p>The game keeps its saves with MekkaBoy. To take it off the shelf, delete its folder.</p>
+      <p>The game keeps its saves with MekkaBoy. To take it off the shelf, delete its folder. The cartridge and its sound are made from your own copy of the game, for your own computer: don't share them. <a href="sound/NOTICES.txt">Notices for the software the recorder uses</a>.</p>
     </li>
   </ol>
-
-  <p class="note" id="sndOffline" hidden>This copy of the Workshop cannot record a game's sound. Open <a href="https://workshop.mekkaboy.com/">workshop.mekkaboy.com</a> and pick the file there to record its music.</p>
-
-  <ol class="steps" id="stepsSound" hidden style="counter-reset: step 3; margin-top: 24px">
-    <li id="stepRecord">
-      <h2>Record its sound <span style="font-weight: 500; color: var(--muted)">(optional)</span></h2>
-      <p id="sndSays">Looking at the game&hellip;</p>
-      <div id="sndControls" hidden>
-        <fieldset class="choice" id="sndChoice">
-          <legend>What to record</legend>
-          <label><input type="radio" name="sndMode" value="music" checked><span id="sndMusicLabel">Music only<span class="sub"></span></span></label>
-          <label><input type="radio" name="sndMode" value="all"><span id="sndAllLabel">Music and sound effects<span class="sub"></span></span></label>
-        </fieldset>
-      </div>
-      <div class="buttons" id="sndButtons" hidden>
-        <button id="sndStart">Record</button>
-        <button id="sndCancel" class="second" hidden>Stop</button>
-        <button id="sndSave" hidden>Save the folder with sound</button>
-        <button id="sndAgain" class="second" hidden>Delete this recording</button>
-      </div>
-      <progress id="sndBar" max="1" value="0" hidden aria-label="Recording progress"></progress>
-      <div class="status" id="sndStatus" hidden></div>
-      <div class="said" id="sndSaid" role="status" aria-live="polite"></div>
-      <p class="note" id="sndKeep" hidden>Keep this tab open while it records. You can use other tabs and programs; it works in the background. If the tab closes, pick the same file again and it carries on from where it stopped.</p>
-    </li>
-    <li id="stepSoundPut" class="waiting">
-      <h2>Put it in place of the old folder</h2>
-      <ul class="keys">
-        <li>Close the game.</li>
-        <li>Open the zip. Inside is the same folder as in step 2, <code id="sndFolder">MekkaBoy_Cart</code>, now with a <code>Sound</code> folder and a <code>Pack.lua</code> file in it. Put it in <code>Interface\AddOns</code> in place of the one you put there before, and let it replace the files. If you skipped step 2, put it there now.</li>
-        <li>Start the game again (a full start, not <code>/reload</code>: the game client only finds new sound files when it starts) and type <code id="sndCommand">/mb cart</code>. The music plays when the game starts it.</li>
-      </ul>
-      <p>The sound is made from your own copy of the game, for your own computer. Don't share it. <a href="sound/NOTICES.txt">Notices for the software the recorder uses</a>.</p>
-    </li>
-  </ol>
+  <p class="note" id="codeInstead" hidden>Rather play it at once, without sound? <button id="showCode" class="link">Copy a code instead</button> and paste it in the game; no restart needed.</p>
 </section>
 
 <section class="readfirst wrap">
@@ -230,7 +208,7 @@ progress::-moz-progress-bar { background: var(--gold); border-radius: 6px; }
   </div>
   <div>
     <h2>Sound and speed</h2>
-    <p>A Game Boy or Game Boy Color game you add this way has no sound. Its sound needs a soundtrack pack recorded from your copy using the tools in the download; the <a href="https://mekkaboy.com/faq/">FAQ</a> explains how. Most Advance games can have their music and sound effects recorded here instead, after you pick the file: it takes from a few minutes to half an hour on a computer, and the recording stays on that computer. The four included games have their music already.</p>
+    <p>The Workshop records a game's music, sound effects and cries from your copy while it makes the cartridge, here in your browser, and puts them in the same folder. It takes a few minutes for a Game Boy game and longer for an Advance one. Pokémon Red, Blue, Yellow, Gold, Silver and Crystal and most Advance games get their sound this way; for other Game Boy games, and the few Advance games with a music program of their own, the page says so before you start, and the game plays silently.</p>
     <p>If you want to know whether a game runs well before you go through this, check the <a href="https://mekkaboy.com/tested/">Tested page</a>. Game Boy, Game Boy Color and most cartridge types work; a few rare ones (camera, tilt sensor) do not. Heavy Advance games run slow.</p>
   </div>
 </section>
@@ -256,8 +234,10 @@ var Workshop = (function () {
   var SOUND = {
     "f2f52230b536214ef7c9924f483392993e226cfb": "Pokemon Crystal",
     "d8b8a3600a465308c9953dfa04f0081c05bdcb94": "Pokemon Gold",
+    "49b163f7e57702bc939d642a18f591de55d92dae": "Pokemon Silver",
     "ea9bcae617fdf159b045185467ae58b2e4a48b9a": "Pokemon Red",
-    "d7037c83e1ae5b39bde3c30787637ba1d4c48ce2": "Pokemon Blue"
+    "d7037c83e1ae5b39bde3c30787637ba1d4c48ce2": "Pokemon Blue",
+    "cc7d03262ebfaf2f06772c1a480c7d9d5f4a38e1": "Pokemon Yellow"
   };
 
   function adler32(bytes) {
@@ -517,6 +497,35 @@ var Workshop = (function () {
     return files;
   }
 
+  // ---- a Game Boy / Game Boy Color game as a cartridge folder: the files Tools/rom2lua.py writes
+  function gbCartridge(rom, id, name, withPack) {
+    name = cleanName(name) || "Game";
+    var banks = rom.length / BANK, per = Math.ceil(banks / PARTS), utf8 = new TextEncoder(), files = [];
+    files.push({ name: "rom00.lua", bytes: utf8.encode(
+      "-- A MekkaBoy cartridge, written by the MekkaBoy Workshop. Your own copy of a game: do not share.\n" +
+      "local _, C = ...\n" +
+      "if not (MekkaBoy and MekkaBoy.NewCartridge) then return end\n" +
+      'C.banks = MekkaBoy.NewCartridge({ id = "' + id + '", name = ' + luaText(name) + ", numBanks = " + banks + ", cgb = " + (rom[0x143] >= 0x80 ? "true" : "false") + " })\n") });
+    var head = "-- Written by the MekkaBoy Workshop.\nlocal _, C = ...\nlocal B = C.banks\nif not B then return end\n";
+    for (var p = 0; p < PARTS; p++) {
+      var first = p * per, count = Math.max(0, Math.min(per, banks - first));
+      var out = new Uint8Array(head.length + count * (BANK * 4 + 32)), at = put(out, 0, head);
+      for (var k = 0; k < count; k++) {
+        at = put(out, at, "B[" + (first + k + 1) + "] = ");
+        at = luaString(out, at, rom, (first + k) * BANK, BANK);
+        out[at++] = 10;
+      }
+      files.push({ name: "rom" + String(p + 1).padStart(2, "0") + ".lua", bytes: out.subarray(0, at) });
+    }
+    var toc = ["## Interface: 16001", "## Title: MekkaBoy Cartridge - " + tocText(name),
+               "## Notes: A game for MekkaBoy, made from your own copy. Not for sharing.",
+               "## LoadOnDemand: 1", "## RequiredDeps: MekkaBoy", "## X-MekkaBoy-Cart: " + id, "## X-MekkaBoy-Name: " + tocText(name)];
+    for (var i = 0; i <= PARTS; i++) toc.push("rom" + String(i).padStart(2, "0") + ".lua");
+    if (withPack) toc.push("Pack.lua");
+    files.push({ name: "MekkaBoy_Cart_" + id + ".toc", bytes: utf8.encode(toc.join("\n") + "\n") });
+    return files;
+  }
+
   // ---- a zip file holding one folder, nothing squeezed (the game's own check sums are the safeguard)
   var CRC = null;
   function crc32(bytes) {
@@ -562,30 +571,32 @@ var Workshop = (function () {
   return { SOUND: SOUND, adler32: adler32, sha1: sha1, title: title, cartId: cartId, niceName: niceName,
            mapper: mapper, refuse: refuse, fromZip: fromZip, pack: pack, code: code,
            TESTED: TESTED, SLOW: SLOW, isAdvance: isAdvance, refuseAdvance: refuseAdvance, label: label, saveChip: saveChip,
-           advanceId: advanceId, advanceName: advanceName, cleanName: cleanName, look: look, cartridge: cartridge,
+           advanceId: advanceId, advanceName: advanceName, cleanName: cleanName, look: look, cartridge: cartridge, gbCartridge: gbCartridge,
            crc32: crc32, zipParts: zipParts };
 })();
 if (typeof module !== "undefined") module.exports = Workshop;
 </script>
 
 <script id="workshop-sound">
-// The sound step: records an Advance game's music and sounds in this browser (sound/engine.js, in Web Workers),
-// keeps what is finished in this browser's storage (IndexedDB) so a closed tab can carry on, and hands over the
-// cartridge folder again with the Sound folder and Pack.lua in it. Nothing is uploaded; once this page has fetched
-// its recorder files (sound/), recording needs no network.
-var SoundStep = (function () {
+// Making the cartridge, sound and all. For a game whose music program the Workshop knows (Pokémon Red, Blue, Yellow,
+// Gold, Silver and Crystal on the Game Boy; nearly every Advance game), the cartridge is made with its music, sound
+// effects and cries in it, recorded from the game itself here in the browser by Web Workers (sound/gbworker.js for
+// the Game Boy, sound/worker.js for the Advance). What is finished is kept in this browser's storage (IndexedDB),
+// so a closed tab carries on where it stopped. Nothing is uploaded; once the page has its recorder files, no
+// network is needed.
+var Maker = (function () {
   var $ = function (id) { return document.getElementById(id); };
   var FILES = { locate: "sound/m4alocate.js", engine: "sound/engine.js", apu: "sound/apu.js", worker: "sound/worker.js", rec: "sound/rec.lua",
                 core: "sound/lua/GBACore.lua", wasmoon: "sound/vendor/wasmoon-lua5.1.js", luaWasm: "sound/vendor/liblua5.1.wasm",
-                encoder: "sound/vendor/wasm-media-encoders.js", oggWasm: "sound/vendor/ogg.wasm" };
+                encoder: "sound/vendor/wasm-media-encoders.js", oggWasm: "sound/vendor/ogg.wasm",
+                gbcore: "sound/gbcore.js", gbrec: "sound/gbrec.js", gbworker: "sound/gbworker.js", gbsfind: "sound/gbsfind.js",
+                find: "sound/gbafind.lua", krawall: "sound/krawalllocate.js", gax: "sound/gaxlocate.js", luajs: "sound/luajs.js" };
   var urls = null, loading = null;            // the recorder's files, fetched once, as blob: URLs
-  var game = null;                            // { rom, info, hash, loc, prof, done: Map name -> item }
+  var game = null;                            // { rom, kind: "gb"|"gba", info, hash, sound: null | "gb" | "m4a", why, loc, prof, done }
   var run = null;                             // the recording under way
   var CRY_WORDS = { n: "", d: " (short)", f: " (fainting)", w: " (hurt)" };
-  // (for the page's own tests: window.__soundJobFilter(job) -> false leaves a job out)
-  function wanted(j) { return typeof window.__soundJobFilter !== "function" || window.__soundJobFilter(j); }
 
-  // ---- the recorder's files: fetched when the page has loaded, so a game can be recorded offline afterwards
+  // ---- the recorder's files: fetched when a game is picked, so it can then record offline
   function fetchAll() {
     if (loading) return loading;
     if (location.protocol === "file:") return (loading = Promise.resolve(null));
@@ -593,8 +604,9 @@ var SoundStep = (function () {
       return fetch(FILES[k]).then(function (r) { if (!r.ok) throw new Error(FILES[k]); return r.blob(); }).then(function (b) { return [k, URL.createObjectURL(b)]; });
     })).then(function (pairs) {
       var u = {}; pairs.forEach(function (p) { u[p[0]] = p[1]; });
-      return Promise.all([script(u.locate), script(u.engine)]).then(function () { return (urls = u); });
-    }).catch(function () { return null; });
+      u.jsLua = !/[?&]lua=wasm\b/.test(location.search);       // (0.31: the GBA core as JavaScript; ?lua=wasm: wasmoon)
+      return Promise.all([script(u.locate), script(u.engine), script(u.gbcore), script(u.gbrec)]).then(function () { return (urls = u); });
+    }).catch(function () { loading = null; return null; });
     return loading;
   }
   function script(src) {
@@ -623,22 +635,37 @@ var SoundStep = (function () {
       });
     });
   }
-  function stored(hash) {        // -> Map name -> { name, meta, ms } (without the sound itself)
+  var CACHE = "#3";       // (which recorder made what is kept: older recordings are not mixed into a new cartridge)
+  function stored(hash) { hash += CACHE;        // -> Map name -> { name, meta, ms } (without the sound itself)
     return tx("readonly", function (s) { return s.index("hash").getAll(hash); }).then(function (rows) {
-      var m = new Map(); (rows || []).forEach(function (r) { m.set(r.name, { name: r.name, meta: r.meta, ms: r.ms }); }); return m;
+      var m = new Map(); (rows || []).forEach(function (r) { if (r.name[0] !== "_") m.set(r.name, { name: r.name, meta: r.meta, ms: r.ms }); }); return m;
     }).catch(function () { return new Map(); });
   }
-  function keep(hash, item, ogg) { return tx("readwrite", function (s) { s.put({ hash: hash, name: item.name, meta: item.meta, ms: item.ms, ogg: ogg }); }); }
-  function forget(hash) {
-    return tx("readwrite", function (s) { var q = s.index("hash").openKeyCursor(IDBKeyRange.only(hash)); q.onsuccess = function () { var c = q.result; if (c) { s.delete(c.primaryKey); c.continue(); } }; });
+  function keep(hash, item, ogg) { hash += CACHE; return tx("readwrite", function (s) { s.put({ hash: hash, name: item.name, meta: item.meta, ms: item.ms, ogg: ogg }); }); }
+  function allFiles(hash) { hash += CACHE; return tx("readonly", function (s) { return s.index("hash").getAll(hash); }).then(function (rows) { return (rows || []).filter(function (r) { return r.name[0] !== "_"; }); }); }
+  // (0.27) what the search found in a game with a music program of its own, kept with its recordings
+  function keptFound(hash) { var h = hash + CACHE;
+    return tx("readonly", function (s) { return s.get([h, "_found"]); }).then(function (r) { return r ? r.meta : null; }).catch(function () { return null; })
+      .then(function (m) { return m || shippedFound(hash); });
   }
-  function allFiles(hash) { return tx("readonly", function (s) { return s.index("hash").getAll(hash); }); }
+  // (0.29) A game whose search has been run and checked here comes with its answer (sound/found/<sha1>.json: the
+  // addresses and numbers the search found in that exact game, nothing of the game itself), so its cartridge starts
+  // recording at once instead of searching for up to half an hour. Only an answer from this version of the search.
+  function shippedFound(hash) {
+    if (!hash || !/^[0-9a-f]{40}$/.test(hash) || location.protocol === "file:" || !window.fetch) return Promise.resolve(null);
+    return fetch("sound/found/" + hash + ".json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (t) { return t && t.search === MekkaSound.SEARCH_VERSION && t.found && !t.found.error ? t.found : null; })
+      .catch(function () { return null; });
+  }
 
   // ---- how many recorders this computer can take
+  // (0.30) One recorder per processor core, one core left for everything else on a computer with more than two
+  // (with two, both record: the page itself only shows the progress). Six at most: each holds the game and its
+  // machine, 250 to 350 MB set up and more while a long song is being finished (measured).
   function capacity() {
-    var cores = navigator.hardwareConcurrency || 2, n = Math.max(1, Math.min(4, cores - 1)), mem = navigator.deviceMemory;
+    var cores = navigator.hardwareConcurrency || 2, n = Math.max(1, Math.min(6, cores <= 2 ? cores : cores - 1)), mem = navigator.deviceMemory;
     if (mem !== undefined) {
-      if (mem < 2) return { workers: 0, why: "This device says it has less than 2 GB of memory. Recording needs about 1 GB free, so it cannot run here. Use a computer with more memory." };
+      if (mem < 2) return { workers: 0, why: "This device says it has less than 2 GB of memory, too little to record a game's sound." };
       if (mem < 4) n = 1; else if (mem < 8) n = Math.min(n, 2);
     }
     return { workers: n };
@@ -648,237 +675,727 @@ var SoundStep = (function () {
     return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua) && matchMedia("(pointer: coarse)").matches);
   }
 
-  function say(text, bad) { var s = $("sndSaid"); s.textContent = text || ""; s.classList.toggle("bad", !!bad); }
+  function say(text, bad) { var s = $("advSaid"); s.textContent = text || ""; s.classList.toggle("bad", !!bad); }
   function mb(n) { return n >= 10485760 ? Math.round(n / 1048576) + " MB" : (Math.round(n / 104857.6) / 10) + " MB"; }
-  function minutes(lo, hi) { return lo === hi ? "about " + lo + " minute" + (lo === 1 ? "" : "s") : "about " + lo + " to " + hi + " minutes"; }
   function clock(s) { s = Math.max(1, Math.round(s)); return s === 1 ? "1 second" : s < 90 ? s + " seconds" : Math.round(s / 60) + " minutes"; }
-  function mode() { var r = document.querySelector('input[name="sndMode"]:checked'); return r ? r.value : "music"; }
   function show(id, on) { $(id).hidden = !on; }
   function what(job) {
-    if (job.kind === "cry") return "cry " + Number(job.name.slice(1, 4)) + CRY_WORDS[job.name[5]];
-    return (job.music ? "song " : "sound ") + job.n;
+    if (job.kind === "cry" && game.sound === "m4a") return "cry " + Number(job.name.slice(1, 4)) + CRY_WORDS[job.name[5]];
+    if (job.kind === "cry") return "a cry";
+    if (job.kind === "gen") return job.music ? "a song" : "a sound";
+    if (job.music) return "song " + (job.n !== undefined ? job.n : job.name.slice(1));
+    return "a sound effect";
+  }
+  function fileSafe(name) { return name.replace(/[\\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim() || "Game"; }
+
+  // ---- what there is to record, and roughly how long it takes on this computer
+  function estimateMinutes() {
+    var w = Math.max(1, game.workers || 1);
+    if (game.sound === "gb" && game.found) {
+      var songs = gbCount(game.found).songs;
+      return Math.max(1, Math.round((songs * 3 + 30) / w / 60));
+    }
+    if (game.sound === "gb") {
+      var gen2 = game.prof && game.prof.engine === "pokecrystal";
+      var secs = gen2 ? 260 : 240;                              // one recorder on a desktop core, music and all
+      return Math.max(1, Math.round(secs / w / 60));
+    }
+    if (game.sound === "gen") {
+      if (!game.found) return Math.max(3, Math.round(12 / w));
+      var gj = MekkaSound.genericJobs(game.found), gs = gj.filter(function (j) { return j.music; }).length;
+      // (0.29: measured in the page, a song takes about as long to record as it lasts, near a minute and a half,
+      // with its pieces; a sound a few seconds)
+      // (0.31: with the GBA core as JavaScript, measured in the page: about 25 s a song, pieces and all, and a
+      // second or two a sound; with wasmoon, ?lua=wasm, about 100 s and 5 s)
+      // (0.30: by kind, as the time left is reckoned while it runs: usual(), further down)
+      return Math.max(1, Math.round(gj.reduce(function (a, j) { return a + usual(j)[jobClass(j)]; }, 0) / w / 60));
+    }
+    var all = MekkaSound.planJobs(game.loc, "all"), cries = game.prof ? Math.round(game.prof.species * 0.88) * 4 : 0;
+    var e = MekkaSound.estimate(all.concat(new Array(cries).fill({ music: false })), w);
+    // (0.30) a game with a second music program, found before: that program's songs and sounds too
+    var more = game.both && game.found ? MekkaSound.genericJobs(game.found).reduce(function (a, j) { return a + usual(j)[jobClass(j)]; }, 0) / w / 60 : 0;
+    return Math.max(1, Math.round((e.minutesLo + e.minutesHi) / 2 + more));
   }
 
-  // ---- a game has been picked
-  async function pick(rom, info) {
-    stopRun(true);
+  // what the search found in a Game Boy game: how many songs and how many sound effects
+  function gbCount(found) {
+    var songs = 0, fx = 0;
+    // (gb-0.34: a game with several start routines counts every one's, as one with several request bytes)
+    (found.req || (found.starts && found.starts.length > 1) ? found.starts : [{ items: found.items, musical: true }]).forEach(function (s) {
+      if (s.sameAs !== undefined) return;       // (gb-0.35: a byte that starts another's sounds: counted there)
+      s.items.forEach(function (i) {
+        if (i.silent || i.junk || i.same !== undefined) return;
+        if (i.music && s.musical !== false) songs++; else fx++;
+      });
+    });
+    return { songs: songs, fx: fx };
+  }
+  var gbSearching = null;       // (stops the search under way: another game was picked)
+  function discover(rom, u) {
+    return new Promise(function (ok) {
+      var w = new Worker(u.gbworker), done = false;
+      var stop = setTimeout(function () { if (!done) { done = true; w.terminate(); ok({ error: "it took too long" }); } }, 600000);
+      gbSearching = function () { if (!done) { done = true; clearTimeout(stop); w.terminate(); ok({ error: "stopped" }); } };
+      w.onmessage = function (e) {
+        if (done) return;
+        if (e.data.type === "found") { done = true; clearTimeout(stop); w.terminate(); ok(e.data.found); }
+        else if (e.data.type === "fatal") { done = true; clearTimeout(stop); w.terminate(); ok({ error: e.data.error }); }
+      };
+      w.onerror = function (e) { e.preventDefault(); if (!done) { done = true; clearTimeout(stop); w.terminate(); ok({ error: "the search stopped" }); } };
+      w.postMessage({ type: "discover", urls: u, rom: rom.slice().buffer });
+    });
+  }
+
+  // ---- a game has been picked: kind "gb" or "gba"; info { id, name, ... }
+  async function pick(rom, info, kind) {
+    stopRun();
+    if (gbSearching) { gbSearching(); gbSearching = null; }
     game = null;
-    $("stepsSound").hidden = true; $("sndOffline").hidden = true;
-    var u = await fetchAll();
-    if (!u) { $("sndOffline").hidden = false; return; }
-    var hash = await Workshop.sha1(rom);
-    var loc = M4aLocate.locate(rom);
-    game = { rom: rom, info: info, hash: hash, loc: loc, prof: (hash && MekkaSound.PROFILES[hash]) || null, done: new Map() };
-    $("stepsSound").hidden = false;
-    $("sndFolder").textContent = "MekkaBoy_Cart_" + info.id;
-    $("sndCommand").textContent = "/mb cart " + info.id.toLowerCase();
-    ["sndControls", "sndButtons", "sndBar", "sndStatus", "sndKeep", "sndCancel", "sndSave", "sndAgain"].forEach(function (id) { show(id, false); });
-    $("stepSoundPut").classList.add("waiting");
-    $("stepSoundPut").hidden = true;          // (shown only when this game can be recorded here)
     say("");
-    if (!loc.m4a) {
-      $("sndSays").textContent = "The Workshop cannot record this game's sound: it does not use the music program most Advance games share, and the recorder only knows that one. The game plays without sound.";
-      return;
+    ["makeStop", "makeSave", "makeBar", "makeStatus", "makeKeep", "makeQuiet"].forEach(function (id) { show(id, false); });
+    $("make").hidden = false; $("make").disabled = true; $("make").textContent = "Make the cartridge";
+    $("stepPut").classList.add("waiting");
+    $("advFolder").textContent = "MekkaBoy_Cart_" + info.id;
+    $("advCommand").textContent = "/mb cart " + info.id.toLowerCase();
+    $("makeSays").textContent = "Looking at the game…";
+    var hash = await Workshop.sha1(rom);
+    var g = { rom: rom, kind: kind, info: info, hash: hash, sound: null, why: "", loc: null, prof: null, done: new Map() };
+    game = g;
+    var u = await fetchAll();
+    if (game !== g) return;
+    if (!u) g.why = location.protocol === "file:"
+      ? "This copy of the Workshop cannot record sound. Open workshop.mekkaboy.com and pick the file there to get the cartridge with its sound."
+      : "The recorder did not load (is the connection down?), so the cartridge would be silent. Reload the page to try again.";
+    else if (kind === "gb") {
+      if (hash && Workshop.SOUND[hash]) { g.sound = "gb"; g.prof = MekkaGBSound.PROFILES[hash]; }
+      else if (!phone()) {
+        // no recipe: watch the game start up and look for its music program (a few seconds, in a worker)
+        $("makeSays").textContent = "Looking for the game's music program: the Workshop watches the game start up and tries what it finds (from a few seconds to a few minutes)…";
+        // (meanwhile the cartridge can be saved without sound; what is found is kept for next time)
+        g.found = hash ? await keptFound(hash) : null;
+        if (game !== g) return;
+        // (0.31) what an older search found, and every recording made from it, is not used: searched afresh
+        if (g.found && g.found.search !== MekkaGBSound.SEARCH) { g.found = null; await dropAll(hash); if (game !== g) return; }
+        if (!g.found) {
+          show("makeQuiet", true);
+          $("makeQuietWhy").textContent = "(plays silently; no need to wait for the search)";
+          g.found = await discover(rom, u);
+          gbSearching = null;
+          if (game !== g) return;
+          show("makeQuiet", false);
+          if (hash && g.found && !g.found.error) { try { await keep(hash, { name: "_found", meta: g.found }, new Uint8Array(0)); } catch (e) { /* (for next time only) */ } }
+        }
+        if (g.found && !g.found.error && gbCount(g.found).songs + gbCount(g.found).fx > 0) g.sound = "gb";
+        else g.why = "The Workshop could not find this game's music program, so it plays without sound." +
+                     (g.found && g.found.error ? " (" + g.found.error + ")" : "");
+      } else g.why = "Recording a game's sound needs a computer; on a phone or tablet it is too slow. Pick the file on a computer to get it with sound.";
+    } else {
+      g.loc = M4aLocate.locate(rom);
+      if (g.loc.m4a) {
+        g.sound = "m4a"; g.prof = (hash && MekkaSound.PROFILES[hash]) || null;
+        // (0.28) found before: the game plays its music through a program of its own (as well, or only)
+        var kf = hash ? await keptFound(hash) : null;
+        if (game !== g) return;
+        if (kf) { g.found = kf; g.other = {}; if (kf.only) g.sound = "gen"; else g.both = true; }
+      } else {
+        // (0.27) a music program of its own: the Workshop looks for it when the cartridge is made
+        g.sound = "gen";
+        g.found = hash ? await keptFound(hash) : null;
+        if (game !== g) return;
+      }
     }
-    var cap = capacity();
-    game.workers = cap.workers;
-    if (phone()) { $("sndSays").textContent = "Recording a game's sound needs a computer. On a phone or tablet it is too slow, and it stops when the screen turns off."; return; }
-    if (!cap.workers) { $("sndSays").textContent = cap.why; return; }
-    if (!hash) { $("sndSays").textContent = "This browser cannot keep a recording. Use a current Chrome, Edge or Firefox."; return; }
-    game.done = await stored(hash);
+    if (g.sound) {
+      var cap = capacity();
+      g.workers = cap.workers;
+      if (phone()) { g.sound = null; g.why = "Recording a game's sound needs a computer; on a phone or tablet it is too slow. Pick the file on a computer to get it with sound."; }
+      else if (!cap.workers) { g.sound = null; g.why = cap.why; }
+      else if (!hash) { g.sound = null; g.why = "This browser cannot record. Use a current Chrome, Edge or Firefox to get it with sound."; }
+    }
+    if (g.sound) g.done = await stored(hash);
+    if (game !== g) return;
     describe();
   }
 
-  // what there is to record, how long it takes, how big it is
   function describe() {
-    var loc = game.loc, music = MekkaSound.planJobs(loc, "music"), all = MekkaSound.planJobs(loc, "all");
-    var cries = game.prof ? Math.round(game.prof.species * 0.88) * 4 : 0;      // (about 386 cries, four ways each, for the third-generation games)
-    var w = game.workers, em = MekkaSound.estimate(music, w), ea = MekkaSound.estimate(all.concat(new Array(cries).fill({ music: false })), w);
-    var cryText = cries ? " and the cries of every Pokémon" : "";
-    $("sndAllLabel").firstChild.textContent = cries ? "Music, sound effects and cries" : "Music and sound effects";
-    var cap1 = function (t) { return t.charAt(0).toUpperCase() + t.slice(1); };
-    $("sndMusicLabel").querySelector(".sub").textContent = em.music + " songs. " + cap1(minutes(em.minutesLo, em.minutesHi)) + ", " + mb(em.bytes) + ". Faster.";
-    $("sndAllLabel").querySelector(".sub").textContent = em.music + " songs, " + (all.length - em.music) + " sound effects" + cryText + ". " +
-      cap1(minutes(ea.minutesLo, ea.minutesHi)) + ", " + mb(ea.bytes) + ".";
-    var have = game.done.size;
-    $("stepSoundPut").hidden = false;
-    $("sndSays").textContent = "This game uses the music program most Advance games share, so its music can be recorded from your copy, here in your browser. " +
-      "It uses " + w + " of this computer's processor cores. The times below are a guess; once it runs, it shows how long is left.";
-    show("sndControls", true); show("sndButtons", true);
-    $("sndChoice").disabled = false;
-    show("sndStart", true); show("sndCancel", false); show("sndKeep", false); show("sndBar", false); show("sndStatus", false);
-    if (have) {
-      $("sndStart").textContent = "Carry on recording";
-      show("sndSave", true); show("sndAgain", true);
-      say(have + " finished " + (have === 1 ? "piece is" : "pieces are") + " kept in this browser from before. Carry on to record the rest, or save the folder with what there is.");
-    } else {
-      $("sndStart").textContent = "Record";
-      show("sndSave", false); show("sndAgain", false);
+    var g = game;
+    $("make").disabled = false; $("make").hidden = false;
+    show("makeStop", false); show("makeKeep", false); show("makeBar", false); show("makeStatus", false);
+    if (!g.sound) {
+      $("makeSays").textContent = g.why;
+      $("make").textContent = "Save the cartridge";
+      show("makeQuiet", false); show("makeSave", false);
+      return;
     }
+    var cries = (g.kind === "gb" && !g.found) || g.prof ? ", sound effects and cries" : " and sound effects";
+    var gotWhat = "music" + cries;
+    if (g.kind === "gb" && g.found) {
+      var gc = gbCount(g.found);
+      gotWhat = gc.songs ? "music and sound effects, as far as the Workshop could find them (about " + gc.songs + " songs and " + gc.fx + " sounds; this is new, and some may be missing or wrong)"
+                         : "sound effects (" + gc.fx + " found; the Workshop found no music in it)";
+    }
+    var n = estimateMinutes();
+    if (g.sound === "gen" && !g.found) {
+      $("makeSays").textContent = "This game has a music program of its own. The Workshop first watches the game start up to find it " +
+        "(a few minutes for most games, an hour or more for a big one), then records the songs and sounds it can start, from your copy, here in your browser. Many games of this kind " +
+        "get their music this way; when one doesn't, you can still save it without sound.";
+      $("make").textContent = "Make the cartridge";
+      show("makeQuiet", true);
+      $("makeQuietWhy").textContent = "(plays silently; you can come back for the sound later)";
+      show("makeSave", false);
+      return;
+    }
+    var have = g.done.size;
+    $("makeSays").textContent = "The cartridge gets the game's " + gotWhat + ", recorded from your copy here in your browser. " +
+      (have ? "Part of it was recorded before and is kept in this browser; it carries on from there. " : "") +
+      "It takes about " + n + " minute" + (n === 1 ? "" : "s") + " on this computer, then the zip saves by itself." +
+      // (0.30) not known yet whether the game also plays through a program of its own (startRun finds out)
+      (g.sound === "m4a" && g.other === undefined && g.kind !== "gb" ? " Some games play part of their music another way; the Workshop checks for that while it works, " +
+        "and if this is one, finding and recording that part comes on top (a few minutes for most, up to an hour for a big one)." : "");
+    $("make").textContent = have ? "Carry on making the cartridge" : "Make the cartridge";
+    show("makeQuiet", true);
+    $("makeQuietWhy").textContent = "(plays silently; you can come back for the sound later)";
+    show("makeSave", have > 0);
   }
 
   // ---- recording
-  function startRun() {
+  function sortJobs(list) {
+    // (0.30: the long songs first, so that the recorders all end at about the same time: a long one left for last
+    // would keep one recorder going by itself while the others have nothing left)
+    var rank = function (j) { return j.music ? (jobClass(j) === "song" ? 0 : 0.5) : j.kind === "danger" || j.kind === "pika" ? 1 : j.kind === "cry" ? 3 : 2; };
+    return list.map(function (j, i) { return [rank(j), i, j]; }).sort(function (x, y) { return x[0] - y[0] || x[1] - y[1]; }).map(function (x) { return x[2]; });
+  }
+  // (0.27) the search for a music program of its own, in a worker: -> the result, or { error }
+  // (0.29) Its two searches (the request bytes, the start routines) share nothing, so on a computer with two or more
+  // cores they run side by side in two workers and the page picks between their results (MekkaSound.pickFound), as
+  // the single worker does one after the other.
+  // (0.30) early(req): told as soon as the request bytes are found and start songs, while the other search still
+  // runs: the page starts recording them meanwhile (beginEarly)
+  function searchGBA(g, early) {
+    var cores = navigator.hardwareConcurrency || 2, mem = navigator.deviceMemory;
+    var side = MekkaSound.pickFound && cores >= 2 && !(mem !== undefined && mem < 4);
+    // (0.30) With cores to spare the search for request bytes is itself several searches side by side, each
+    // listening to every K-th byte's numbers (engine.js discoverPart with share, mergeReq): the same result, sooner.
+    var K = side && MekkaSound.mergeReq && cores >= 4 && !(mem !== undefined && mem < 8) ? Math.min(4, cores - 2) : 1;
+    // (0.30-4) And the search for start routines shares out its listening to each value of what it found (the longest
+    // part of it: engine.js discoverPart "all" with split): the search makes tries itself, and so do up to LH workers
+    // of their own (cores - 1, six at most; one where memory is short), started when there is listening to do.
+    var LH = side && MekkaSound.createListener ? Math.max(0, Math.min(6, cores - 1, mem !== undefined && mem < 8 ? 1 : 6)) : 0;
+    return new Promise(function (ok) {
+      var done = false, workers = [], stages = { watch: "watching it start up", explore: "playing further into the game to find where its music starts", start: "looking for the routine that starts its songs",
+        play: "checking that its music carries on by itself", list: "listening to each song and sound it can start",
+        requests: "looking for where the game writes the numbers of its songs" };
+      var settle = null, said = {}, got = {}, listing = false;
+      var finish = function (v) {
+        if (done) return; done = true; clearTimeout(stop); clearTimeout(settle);
+        workers.forEach(function (w) { w.terminate(); }); searching = null; searchShow = null; ok(v);
+      };
+      var stop = setTimeout(function () { finish(got.req && side ? MekkaSound.pickFound(got.req, { error: "it took too long" }) : { error: "it took too long" }); }, SEARCH_MINUTES * 60000);
+      searching = function () { finish({ error: "stopped" }); };
+      var show1 = function () {
+        var parts = ["req", "all", "one"].filter(function (k) { return said[k]; }).map(function (k) { return said[k]; });
+        $("makeStatus").textContent = "Looking for the game's music program: " + parts.join("; ") + "…" +
+          (run && run.early ? " Meanwhile the songs found so far are being recorded (" + run.finished + " of " + run.total + " done)." : "");
+      };
+      searchShow = show1;
+      // (0.28) the game asks for its songs by writing their numbers to memory, and that is found. The search for a
+      // routine that starts songs goes on for ten minutes more (on such a game it can take very long and find
+      // nothing); if it has not got as far as listening to what it found by then, what is found already is taken
+      var gotReq = function (req) {
+        if (listing) return;            // (the other search is already listening to what it found: it is waited for)
+        clearTimeout(stop);
+        settle = setTimeout(function () { finish(side ? MekkaSound.pickFound(req, { error: "it took too long" }) : req); }, 10 * 60000);
+      };
+      var part = function (name, v) {
+        if (got[name] !== undefined) return;
+        got[name] = v; said[name] = "";
+        // (0.30-4) the listeners have nothing more to do
+        if (name === "all") { lis.forEach(function (x) { if (!x.main) { x.dead = true; x.w.terminate(); } }); round = null; }
+        if (got.req !== undefined && got.all !== undefined) { finish(MekkaSound.pickFound(got.req, got.all)); return; }
+        // (0.30) start routines that are the answer whatever the request bytes turn out to be (pickFound takes
+        // the bytes only when the routines kept nothing, or only a sound or two each): not waited for
+        if (name === "all" && v && !v.error && MekkaSound.genericJobs(v).length && !MekkaSound.weakStarts(v)) { finish(MekkaSound.pickFound(null, v)); return; }
+        if (name === "req" && MekkaSound.carriesSongs(v)) { gotReq(v); if (early && side) early(v); }
+        show1();
+      };
+      // (the request bytes' K searches: each one's lists as they come, then each one's part of the result)
+      var shares = [], lists = [], parts = [], listed = 0, parted = 0, reqDone = [];
+      var reqFail = function (text) {
+        if (got.req !== undefined) return;
+        shares.forEach(function (w) { w.terminate(); });
+        part("req", { error: text || "the search stopped" });
+      };
+      // (0.30-4) the shared listening: each round the search asks for tries; they are handed out a few at a time to
+      // whoever is free (the search itself among them), and when all are made the search is given every answer in
+      // its order. A listener that fails gives its tries back; with none left the search makes them all.
+      var lis = [], round = null, roundId = 0, snaps = {}, CHUNK = 2;
+      var lisNext = function (x) {
+        if (!round || x.busy || !x.ready || x.dead || !round.queue.length) return;
+        x.busy = round.queue.splice(0, CHUNK);
+        x.id = ++roundId;
+        var msg = { type: "splitdo", id: x.id, tries: x.busy.map(function (j) { return round.work.tries[j]; }) };
+        if (!x.main) {
+          msg.snaps = {};
+          round.work.sids.forEach(function (sid) { if (!x.has[sid]) { msg.snaps[sid] = snaps[sid]; x.has[sid] = true; } });
+          if (x.env !== round.work.env) { msg.env = round.work.env; x.env = msg.env; }
+        }
+        x.w.postMessage(msg);
+      };
+      var lisTried = function (x, m) {
+        if (!round || !x.busy || m.id !== x.id) return;
+        x.busy.forEach(function (j, i) { round.lines[j] = m.lines[i]; });
+        if (!x.main && m.clock) { round.clock[0] += m.clock[0] || 0; round.clock[1] += m.clock[1] || 0; }
+        round.left -= x.busy.length; x.busy = null;
+        if (round.left === 0) { var r = round; round = null; lis[0].w.postMessage({ type: "splitfed", lines: r.lines, clock: r.clock }); return; }
+        lis.forEach(lisNext);
+      };
+      var lisFail = function (x) {
+        if (x.dead) return;
+        x.dead = true;
+        try { x.w.terminate(); } catch (e) { /* (gone) */ }
+        if (x.busy && round) round.queue = x.busy.concat(round.queue);
+        x.busy = null;
+        lis.forEach(lisNext);
+      };
+      var listener = function () {
+        var x = { w: new Worker(urls.worker), ready: false, has: {}, env: null };
+        workers.push(x.w);
+        x.w.onmessage = function (e) {
+          var m = e.data;
+          if (done) return;
+          if (m.type === "listenready") { x.ready = true; lisNext(x); }
+          else if (m.type === "splittried") lisTried(x, m);
+          else if (m.type === "fatal") lisFail(x);
+        };
+        x.w.onerror = function (e) { e.preventDefault(); lisFail(x); };
+        x.w.postMessage({ type: "listener", urls: urls, rom: g.rom.slice().buffer });
+        return x;
+      };
+      var splitWork = function (w, work) {
+        if (!lis.length) {
+          lis.push({ w: w, ready: true, main: true });
+          for (var i = 0; i < LH; i++) lis.push(listener());
+        }
+        Object.keys(work.snaps || {}).forEach(function (sid) { snaps[sid] = work.snaps[sid]; });
+        var queue = [];
+        for (var j = 0; j < work.n; j++) queue.push(j);
+        round = { work: work, queue: queue, lines: new Array(work.n), left: work.n, clock: [0, 0] };
+        lis.forEach(lisNext);
+      };
+      var one = function (name, msg, k) {
+        var w = new Worker(urls.worker);
+        workers.push(w);
+        if (k !== undefined) shares[k] = w;
+        w.onmessage = function (e) {
+          var m = e.data;
+          if (done) return;
+          if (m.type === "splitwork") { splitWork(w, m.work); return; }
+          if (m.type === "splittried") { lisTried(lis[0], m); return; }
+          if (m.type === "progress") {
+            if (m.stage === "list" && name === "all") listing = true;
+            if (m.stage === "list" && settle && name !== "req") { clearTimeout(settle); settle = null; stop = setTimeout(function () { finish({ error: "it took too long" }); }, SEARCH_MINUTES * 60000); }
+            var n = m.done;
+            if (k !== undefined && m.stage === "list") { reqDone[k] = m.done; n = reqDone.reduce(function (a, x) { return a + (x || 0); }, 0); }
+            else if (k !== undefined && listed) return;        // (one of them still looking while the others listen)
+            said[name] = (stages[m.stage] || m.stage) + (m.stage === "list" && m.total ? " (" + n + " of up to " + m.total + ")" : "");
+            show1();
+          } else if (m.type === "log") { if (window.console && !(k > 0 && listed === 0)) console.log("[search" + (name === "one" ? "" : " " + name) + "] " + m.text);
+          } else if (m.type === "interim") gotReq(m.found);
+          else if (m.type === "reqlists") {
+            if (lists[m.k]) return;
+            lists[m.k] = m.lists; listed++;
+            if (listed === K) { var every = []; lists.forEach(function (l) { every = every.concat(l); }); shares.forEach(function (x) { x.postMessage({ type: "reqrest", lists: every }); }); }
+          } else if (m.type === "part" && k !== undefined) {
+            if (parts[k]) return;
+            parts[k] = m.found || { error: "the search stopped" }; parted++;
+            // (ended before the bytes were listed: so will the others, the same way)
+            if (m.found && m.found.early) { shares.forEach(function (x) { x.terminate(); }); var f = m.found; delete f.early; part("req", f); }
+            else if (parted === K) part("req", MekkaSound.mergeReq(parts));
+          } else if (m.type === "part") part(m.part, m.found);
+          else if (m.type === "found") finish(m.found);
+          else if (m.type === "fatal") { if (name === "one") finish({ error: m.error }); else if (k !== undefined) reqFail(m.error); else part(name, { error: m.error }); }
+        };
+        w.onerror = function (e) {
+          e.preventDefault();
+          if (name === "one") finish({ error: e.message || "the search stopped" });
+          else if (done) return;
+          else if (k !== undefined) reqFail(e.message);
+          else part(name, { error: e.message || "the search stopped" });
+        };
+        w.postMessage(msg);
+      };
+      var base = function (p, k) {
+        var m = { type: "discover", part: p, urls: urls, rom: g.rom.slice().buffer, loc: g.loc && g.loc.m4a ? strip(g.loc) : null };
+        if (k !== undefined) m.share = { k: k, K: K };
+        if (p === "all" && LH > 0) m.split = { per: Math.max(16, 6 * (LH + 1)) };
+        return m;
+      };
+      if (side && K > 1) { one("all", base("all")); for (var k = 0; k < K; k++) one("req", base("req", k), k); }
+      else if (side) { one("req", base("req")); one("all", base("all")); } else one("one", base(undefined));
+    });
+  }
+  // (0.28) a game with the shared music program: how much of its sound is made with none of that program's players
+  // going? -> { loud, driver, other, share }, or null
+  // (0.30) beside: run while the recording is already going (startRun); the promise then has .stop() to end it
+  function otherGBA(g, beside) {
+    var end = null;
+    var p = new Promise(function (ok) {
+      var w = new Worker(urls.worker), done = false;
+      var finish = function (v) { if (done) return; done = true; clearTimeout(stop); w.terminate(); if (!beside) searching = null; ok(v); };
+      var stop = setTimeout(function () { finish(null); }, 10 * 60000);
+      end = function () { finish("stopped"); };
+      if (!beside) searching = end;
+      w.onmessage = function (e) { if (e.data.type === "other") finish(e.data.other); else if (e.data.type === "fatal") finish(null); };
+      w.onerror = function (e) { e.preventDefault(); finish(null); };
+      w.postMessage({ type: "other", urls: urls, rom: g.rom.slice().buffer, loc: strip(g.loc), frames: 1800 });
+    });
+    p.stop = end;
+    return p;
+  }
+  var searching = null, searchShow = null;
+  // (how long the search for a music program may take before it is given up: a game with several start routines and
+  // hundreds of sounds takes over an hour of it in a browser on a slow computer)
+  var SEARCH_MINUTES = 90;
+  async function startRun() {
     if (!game || run) return;
-    var m = mode(), jobs = MekkaSound.planJobs(game.loc, m).filter(function (j) { return !game.done.has(j.name) && wanted(j); });
-    run = { mode: m, queue: jobs, total: jobs.length, finished: 0, failed: [], workers: [], busy: 0, t0: Date.now(), audio: 0, work: 0,
-            cries: m === "all" && !!game.prof, cryPlanned: false, lock: null, stopped: false, saving: 0, ending: false };
-    $("sndChoice").disabled = true;
-    show("sndStart", false); show("sndSave", false); show("sndAgain", false); show("sndCancel", true); show("sndKeep", true);
-    show("sndBar", true); show("sndStatus", true);
-    $("sndBar").removeAttribute("value");                    // (a moving bar while the recorders start)
-    $("sndStatus").textContent = "Starting " + game.workers + " recorder" + (game.workers > 1 ? "s" : "") + "…";
+    var g = game;
+    // (0.28) A game that has the shared music program may play most of its music through another (the shared one
+    // kept for one part of the game). The game is watched starting up: sound made with none of the shared
+    // program's players going is another program's. If the shared one is never used at all there, the game is
+    // treated as having only its own; if both are, both are recorded into one cartridge.
+    var viaShared = false, beside = null;
+    // (0.30) With two recorders or more the game is watched WHILE the shared program's songs are already being
+    // recorded: they go into the cartridge whenever that program is used at all, which is nearly always. If the
+    // watch finds another program, the recording is stopped (what is recorded is kept) and the run starts again
+    // from the search; if the shared one turns out not to be used at all, its recordings are thrown away.
+    if (g.sound === "m4a" && g.other === undefined && g.workers >= 2) beside = otherGBA(g, true);
+    else if (g.sound === "m4a" && g.other === undefined) {
+      $("make").hidden = true; show("makeQuiet", false); show("makeStop", true); show("makeStatus", true); show("makeBar", true);
+      $("makeBar").removeAttribute("value");
+      $("makeStatus").textContent = "Watching the game start up, to see how it plays its music…";
+      say("");
+      var other = await otherGBA(g);
+      if (game !== g) return;
+      show("makeStop", false); show("makeBar", false); show("makeStatus", false);
+      if (other === "stopped") { describe(); return; }
+      g.other = other || {};
+      if (other && window.console) console.log("[search] sound in " + other.loud + " frames, " + other.other + " of them without the shared music program");
+      // (0.30) or the game hands its music over to a program of its own further in (the shared program's records are
+      // written over): that program is looked for from there (engine.js otherProgram, knownPrograms loc.handover)
+      if (other && other.loud >= 60 && (other.share > 0.1 || other.gone > 0)) {
+        if (other.driver) g.both = true; else { g.sound = "gen"; viaShared = true; }
+        if (other.gone > 0) g.loc.handover = other.gone;
+      }
+    }
+    if (g.viaShared) viaShared = true;
+    if ((g.sound === "gen" || g.both) && !g.found) {
+      $("make").hidden = true; show("makeQuiet", false); show("makeStop", true); show("makeStatus", true); show("makeBar", true);
+      $("makeBar").removeAttribute("value");
+      $("makeStatus").textContent = "Looking for the game's music program…";
+      say("");
+      var found = await searchGBA(g, g.sound === "gen" && !viaShared && !g.both ? function (req) { beginEarly(g, req); } : null);
+      if (game !== g) return;
+      // (0.30) what was recorded while the search went on stands only if what it was recorded from is the answer
+      var early = run && run.early ? run : null;
+      if (early && found !== early.found) { stopRun(); early = null; }
+      show("makeStop", false); show("makeBar", false); show("makeStatus", false);
+      if (found && found.error === "stopped") { if (viaShared) { g.sound = "m4a"; g.other = undefined; g.viaShared = false; } g.both = false; describe(); return; }
+      // (nothing found beside the shared program: the game is recorded through the shared program alone, as before)
+      if ((g.both || viaShared) && (!found || found.error || !MekkaSound.genericJobs(found).length)) { g.both = false; g.sound = "m4a"; found = null; }
+      else if (g.both || viaShared) found.only = !g.both;
+      if (g.sound === "gen" && (!found || found.error || !MekkaSound.genericJobs(found).length)) {
+        g.sound = null;
+        g.why = "The Workshop could not find this game's music program, so it plays without sound." + (found && found.error ? " (" + found.error + ")" : "");
+        describe();
+        say(g.why, true);
+        return;
+      }
+      if (found) {
+        g.found = found;
+        try { await keep(g.hash, { name: "_found", meta: found }, new Uint8Array(0)); } catch (e) { /* (kept for next time only) */ }
+      }
+      if (early) { if (game === g && run === early) adopt(early); return; }
+    }
+    var jobs = g.sound === "m4a" ? sortJobs(MekkaSound.planJobs(g.loc, "all").concat(g.both && g.found ? MekkaSound.genericJobs(g.found) : [])).filter(function (j) { return !g.done.has(j.name); })
+             : g.sound === "gen" ? sortJobs(MekkaSound.genericJobs(g.found)).filter(function (j) { return !g.done.has(j.name); }) : null;
+    run = { queue: jobs || [], total: jobs ? jobs.length : 0, planned: !!jobs, finished: 0, failed: [], workers: [], t0: Date.now(), work: 0,
+            cries: g.sound === "m4a" && !!g.prof, cryPlanned: false, lock: null, stopped: false, saving: 0, ending: false, checking: !!beside,
+            took: {} };
+    $("make").hidden = true;
+    show("makeStop", true); show("makeKeep", true); show("makeBar", true); show("makeStatus", true); show("makeQuiet", false);
+    show("makeSave", g.done.size > 0);
+    $("makeBar").removeAttribute("value");
+    $("makeStatus").textContent = "Starting " + g.workers + " recorder" + (g.workers > 1 ? "s" : "") + "…";
     say("");
     if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (l) { if (run) run.lock = l; else l.release(); }, function () {});
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
-    for (var i = 0; i < game.workers; i++) spawn(i);
+    for (var i = 0; i < g.workers; i++) spawn(i);
+    if (beside) {
+      var r = run;
+      r.check = beside.stop;
+      beside.then(function (other) {
+        if (game !== g || run !== r || other === "stopped") return;
+        r.check = null;
+        if (other && window.console) console.log("[search] sound in " + other.loud + " frames, " + other.other + " of them without the shared music program");
+        if (!(other && other.loud >= 60 && (other.share > 0.1 || other.gone > 0))) {
+          // (the usual case: the shared program is all there is, and the recording simply goes on)
+          g.other = other || {};
+          r.checking = false;
+          if (r.ending && !r.saving) complete();
+          return;
+        }
+        // another program: as when the game is watched first (above), from the search on
+        stopRun();
+        var only = !other.driver;
+        (only ? dropShared(g.hash) : Promise.resolve()).then(function () { return stored(g.hash); }).then(function (kept) {
+          if (game !== g || run) return;
+          g.done = kept; g.other = other;
+          if (only) { g.sound = "gen"; g.viaShared = true; } else g.both = true;
+          if (other.gone > 0) g.loc.handover = other.gone;
+          startRun();
+        });
+      });
+    }
   }
-  function spawn(i) {
-    var w = new Worker(urls.worker);
+  // (0.30) Recording begins while the search is still going: the request bytes are found and start songs, and the
+  // other search (for start routines) may take ten minutes more before the page settles for the bytes. The songs
+  // the bytes start are recorded meanwhile on the cores the search has left (all but one recorder). What they
+  // record is held in the page, not kept in the browser's store, until the search has ended: if the bytes are the
+  // answer the run simply goes on with it (adopt); if the start routines are, it is thrown away and the run starts
+  // afresh, exactly as it would have.
+  function beginEarly(g, req) {
+    if (game !== g || run || g.workers < 2) return;
+    var jobs = sortJobs(MekkaSound.genericJobs(req)).filter(function (j) { return !g.done.has(j.name); });
+    if (!jobs.length) return;
+    run = { queue: jobs, total: jobs.length, planned: true, finished: 0, failed: [], workers: [], t0: Date.now(), work: 0,
+            cries: false, cryPlanned: false, lock: null, stopped: false, saving: 0, ending: false, checking: false,
+            took: {}, early: true, found: req, held: [] };
+    if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (l) { if (run) run.lock = l; else l.release(); }, function () {});
+    for (var i = 0; i < g.workers - 1; i++) spawn(i, req);
+  }
+  function adopt(r) {
+    var g = game;
+    r.early = false;
+    $("make").hidden = true;
+    show("makeStop", true); show("makeKeep", true); show("makeBar", true); show("makeStatus", true); show("makeQuiet", false);
+    say("");
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
+    var held = r.held; r.held = [];
+    held.forEach(function (m) { stash(r, g, m); });
+    if (r.queue.length) for (var i = r.workers.length; i < g.workers; i++) spawn(i);
+    else if (r.ending && !r.saving) { complete(); return; }
+    status();
+  }
+  // (0.30) the shared program's recordings, out of this browser's store: the game turned out not to use it
+  // (0.31) everything kept for a game (a Game Boy game whose search result is out of date)
+  function dropAll(hash) {
+    return tx("readonly", function (st) {
+      return st.index("hash").getAllKeys(hash + CACHE);
+    }).then(function (keys) {
+      if (!keys || !keys.length) return null;
+      return tx("readwrite", function (st) { keys.forEach(function (k) { st.delete(k); }); });
+    }).catch(function () { /* (nothing kept) */ });
+  }
+  function dropShared(hash) {
+    return allFiles(hash).then(function (rows) {
+      var names = (rows || []).map(function (r) { return r.name; }).filter(function (n) { return !/^([msl][a-z]\d\d\d|p[a-z]\d\d\d_l?\d+)$/.test(n); });
+      if (!names.length) return null;
+      return tx("readwrite", function (st) { names.forEach(function (n) { st.delete([hash + CACHE, n]); }); });
+    }).catch(function () { /* (nothing kept) */ });
+  }
+  function spawn(i, found) {
+    var g = game, w = new Worker(g.sound === "gb" ? urls.gbworker : urls.worker);
     var slot = { w: w, job: null, ready: false, index: i };
     run.workers.push(slot);
     w.onmessage = function (e) { message(slot, e.data); };
-    w.onerror = function (e) { e.preventDefault(); fail("A recorder stopped with an error (" + (e.message || "unknown") + ")."); };
-    w.postMessage({ type: "init", urls: urls, rom: game.rom.slice().buffer, loc: strip(game.loc), prof: game.prof });
+    w.onerror = function (e) {
+      e.preventDefault();
+      if (run && run.early) { stopRun(); return; }        // (the run proper will say so, if it happens again)
+      fail("A recorder stopped with an error (" + (e.message || "unknown") + ").");
+    };
+    if (g.sound === "gb") w.postMessage({ type: "init", urls: urls, rom: g.rom.slice().buffer, sha1: g.hash, plan: i === 0, found: g.found || null });
+    else if (g.sound === "gen") w.postMessage({ type: "init", urls: urls, rom: g.rom.slice().buffer, found: found || g.found });
+    else w.postMessage({ type: "init", urls: urls, rom: g.rom.slice().buffer, loc: strip(g.loc), prof: g.prof, found: g.both ? g.found : null });
   }
   function strip(loc) { var c = {}; for (var k in loc) if (k !== "list") c[k] = loc[k]; c.list = []; return c; }
   function message(slot, m) {
     if (!run || run.stopped) return;
+    var g = game;
     if (m.type === "ready") {
       slot.ready = true;
+      if (m.jobs) {                                   // (Game Boy: the first recorder says what there is)
+        var more = sortJobs(m.jobs).filter(function (j) { return !g.done.has(j.name); });
+        run.queue = run.queue.concat(more); run.total += more.length; run.planned = true;
+        run.workers.forEach(function (s) { if (s.ready && !s.job) feed(s); });
+        return;
+      }
       if (run.cries && !run.cryPlanned) { run.cryPlanned = true; slot.w.postMessage({ type: "cryplan" }); slot.planning = true; return; }
       feed(slot);
     } else if (m.type === "cryplan") {
       slot.planning = false;
-      var more = m.jobs.filter(function (j) { return !game.done.has(j.name) && wanted(j); });
-      run.queue = run.queue.concat(more); run.total += more.length;
+      var cries = m.jobs.filter(function (j) { return !g.done.has(j.name); });
+      run.queue = run.queue.concat(cries); run.total += cries.length;
       run.workers.forEach(function (s) { if (s.ready && !s.job && !s.planning) feed(s); });
     } else if (m.type === "done") {
-      var item = { name: m.job.name, meta: m.meta, ms: m.job.ms }, r = run;
-      r.saving++;
-      keep(game.hash, item, m.ogg).then(function () {
-        game.done.set(item.name, item);
-        r.saving--;
-        if (run === r) { progress(m.job, m.meta); if (r.ending && !r.saving) complete(); }
-      }, function (err) {
-        fail(err && err.name === "QuotaExceededError" ? "This browser would not keep any more of the recording: it is out of space for this site. Free some disk space, then press Carry on recording."
-                                                      : "This browser would not keep the recording (" + (err && err.message || err) + ").");
-      });
+      if (run.early) run.held.push(m); else stash(run, g, m);
+      var tk = taken(m.job); tk[0] += (Date.now() - slot.since) / 1000; tk[1]++;
+      if (window.console) console.log("[recorded] " + m.job.name + " " + ((Date.now() - slot.since) / 1000).toFixed(1) + " s (recorder " + (slot.index + 1) + ")");
       slot.job = null; run.finished++;
+      if (run.early) status();
       feed(slot);
     } else if (m.type === "failed") {
       run.failed.push(what(m.job)); run.finished++; slot.job = null;
-      progress(m.job, null); feed(slot);
+      progress(m.job); feed(slot);
     } else if (m.type === "fatal") {
-      fail("The recorder could not start this game's music program (" + m.error + "). The game plays without sound.");
+      if (run.early) { stopRun(); return; }               // (the run proper will say so, if it happens again)
+      stopRun(); describe();
+      say("The recorder could not start this game's music program (" + m.error + "). You can still save the cartridge without sound.", true);
+      show("makeQuiet", true);
     }
+  }
+  // a finished job's recordings into this browser's store
+  function stash(r, g, m) {
+      var item = { name: m.job.name, meta: m.meta, ms: m.job.ms };
+      r.saving++;
+      // (a song that goes round comes as two recordings: the loop alone is kept beside it, as "l" + its name)
+      // (0.29: and a song the game can pause and carry on with, its pieces: "p" + its name + "_" + the piece's number)
+      var also = (m.pieces || []).reduce(function (q, p) {
+        return q.then(function () { return keep(g.hash, { name: "p" + item.name.slice(1) + p.name, meta: { pieceOf: item.name } }, p.ogg); });
+      }, Promise.resolve());
+      also.then(function () { return m.loop ? keep(g.hash, { name: "l" + item.name.slice(1), meta: { loopOf: item.name } }, m.loop) : null; }).then(function () {
+        return keep(g.hash, item, m.ogg);
+      }).then(function () {
+        g.done.set(item.name, item);
+        r.saving--;
+        if (run === r) { progress(m.job); if (r.ending && !r.saving && !r.checking) complete(); }
+      }, function (err) {
+        fail(err && err.name === "QuotaExceededError" ? "This browser ran out of space for the recording. Free some disk space, then press Carry on."
+                                                      : "This browser would not keep the recording (" + (err && err.message || err) + ").");
+      });
   }
   function feed(slot) {
     if (!run || run.stopped) return;
+    if (!run.planned) return;                     // (waiting for the first recorder to say what there is)
     var job = run.queue.shift();
     if (!job) {
+      if (run.workers.some(function (s) { return s.planning; })) return;
       slot.w.terminate(); slot.gone = true;
-      if (run.workers.every(function (s) { return s.gone; })) { run.ending = true; if (!run.saving) complete(); }
+      if (run.workers.every(function (s) { return s.gone; })) { run.ending = true; if (!run.saving && !run.checking && !run.early) complete(); }
       return;
     }
     slot.job = job; slot.since = Date.now();
     slot.w.postMessage({ type: "job", job: job });
     status();
   }
-  function weight(job) { return job.music ? 112 : 1.5; }
-  function progress(job, meta) {
-    if (meta) run.audio += meta.len;
-    run.work += weight(job);
-    status();
-  }
+  // (0.30) How long is left: every kind of job (a song, a short tune, a sound) is taken to last what the ones of
+  // its kind recorded so far in this run lasted on average (before any: what they last on an ordinary computer),
+  // shared among the recorders at work. jobClass: which kind. took: [seconds, how many] per kind, this run.
+  function jobClass(j) { return !j.music ? "sound" : j.kind === "gen" && !j.long ? "tune" : "song"; }
+  var USUAL = { gen: { song: 25, tune: 6, sound: 2 }, wasm: { song: 100, tune: 20, sound: 5 }, m4a: { song: 22, tune: 22, sound: 1 }, gb: { song: 3, tune: 3, sound: 0.5 } };
+  // (gen: with the GBA core as JavaScript, as measured in the page for 0.31; wasm: with wasmoon, ?lua=wasm)
+  // (a job of the game's own music program is reckoned as such also in a run that records the shared program's too)
+  function usual(j) { return j.kind === "gen" ? (urls && urls.jsLua === false ? USUAL.wasm : USUAL.gen) : USUAL[game.sound] || USUAL.m4a; }
+  function taken(j) { var k = (j.kind === "gen" ? "g" : "") + jobClass(j); return run.took[k] || (run.took[k] = [0, 0]); }
+  function lasts(j) { var t = taken(j); return (usual(j)[jobClass(j)] + t[0]) / (1 + t[1]); }
+  function progress(job) { run.work++; status(); }
   function status() {
     if (!run) return;
-    var now = Date.now(), left = run.queue.reduce(function (a, j) { return a + weight(j); }, 0);
-    run.workers.forEach(function (s) { if (s.job) left += weight(s.job) / 2; });
+    if (run.early) { if (searchShow) searchShow(); return; }       // (the search's own line says how far the recording is)
+    var now = Date.now(), left = run.queue.reduce(function (a, j) { return a + lasts(j); }, 0);
+    run.workers.forEach(function (s) { if (s.job) { left += Math.max(lasts(s.job) * 0.1, lasts(s.job) - (now - s.since) / 1000); } });
+    var recorders = Math.max(1, run.workers.filter(function (s) { return !s.gone; }).length);
     var done = run.finished, total = run.total, el = (now - run.t0) / 1000;
-    $("sndBar").max = Math.max(1, total); $("sndBar").value = done;
+    $("makeBar").max = Math.max(1, total); $("makeBar").value = done;
     var current = run.workers.filter(function (s) { return s.job; }).map(function (s) { return what(s.job); });
-    var line = "Recording " + Math.min(total, done + 1) + " of " + total + (current.length ? ": " + current.join(", ") : "") + ".";
-    var rate = run.work > 0 && el > 20 ? run.work / el : 0, eta;
-    if (rate) eta = " About " + clock(left / rate) + " left.";
-    else {                                     // (until the first piece is done: the guess made before starting)
-      var g = MekkaSound.estimate(run.queue.concat(run.workers.filter(function (s) { return s.job; }).map(function (s) { return s.job; })), game.workers);
-      eta = " " + minutes(g.minutesLo, g.minutesHi).replace(/^a/, "A") + " left, as a first guess.";
-    }
-    $("sndStatus").textContent = line + eta;
-    // (the spoken status changes less often than the line above)
-    if (!run.spoke || now - run.spoke > 30000) { run.spoke = now; say(done + " of " + total + " recorded." + (rate ? " About " + clock(left / rate) + " left." : "")); }
+    var line = "Recording " + Math.min(total, done + 1) + " of " + total + (current.length ? ": " + current.slice(0, 3).join(", ") : "") + ".";
+    var known = run.work > 0 && el > 15;
+    $("makeStatus").textContent = line + (known ? " About " + clock(left / recorders) + " left." : "");
+    show("makeSave", game.done.size > 0);
   }
-  function stopRun(quietly) {
+  function stopRun() {
     if (!run) return;
     run.stopped = true;
     run.workers.forEach(function (s) { try { s.w.terminate(); } catch (e) { /* (gone) */ } });
+    if (run.check) run.check();
     if (run.lock) run.lock.release().catch(function () {});
     run = null;
   }
-  function fail(text) {
-    stopRun(); describe(); say(text, true);
-  }
-  function complete() {
+  function fail(text) { stopRun(); describe(); say(text, true); }
+  async function complete() {
     var r = run; stopRun();
+    game.finished = true;
     describe();
-    $("stepSoundPut").classList.remove("waiting");
-    var failed = r.failed.length ? " " + r.failed.length + " could not be recorded (" + r.failed.slice(0, 5).join(", ") + (r.failed.length > 5 ? ", …" : "") + "); the folder has the rest." : "";
-    $("sndStart").textContent = mode() === "music" ? "Record the sound effects too" : "Carry on recording";
-    var rest = MekkaSound.planJobs(game.loc, "all").some(function (j) { return !game.done.has(j.name); }) || (game.prof && ![...game.done.keys()].some(function (k) { return k[0] === "c"; }));
-    show("sndStart", rest);
-    say("Recorded in " + clock((Date.now() - r.t0) / 1000) + "." + failed + " Save the folder with sound, then step 5.");
-    $("sndSave").focus();
+    $("make").textContent = "Save the cartridge again";
+    show("makeQuiet", false); show("makeSave", false);
+    var failed = r.failed.length ? " " + r.failed.length + " piece" + (r.failed.length === 1 ? "" : "s") + " could not be recorded and stay silent." : "";
+    say("Recorded in " + clock((Date.now() - r.t0) / 1000) + "." + failed + " Saving the cartridge…");
+    await save(true, failed);
   }
 
-  // ---- the folder with sound, as one zip
-  async function save() {
-    var b = $("sndSave");
-    b.disabled = true;
-    say("Making the folder with sound…");
+  // ---- the cartridge folder, with its sound when there is any, as one zip
+  async function save(withSound, extra) {
+    var g = game;
+    if (!g) return;
+    $("make").disabled = true;
     try {
-      var rows = await allFiles(game.hash), info = game.info;
-      if (!rows || !rows.length) { say("There is nothing recorded yet. Press Record first.", true); b.disabled = false; return; }
-      var name = Workshop.cleanName($("advName").value) || info.name;
-      var files = Workshop.cartridge(game.rom, info.id, name);
-      var toc = files.filter(function (f) { return /\.toc$/.test(f.name); })[0];
-      toc.bytes = new TextEncoder().encode(new TextDecoder().decode(toc.bytes).replace(/\s*$/, "") + "\nPack.lua\n");
+      var info = g.info, name = Workshop.cleanName($("advName").value) || info.name, folder = "MekkaBoy_Cart_" + info.id;
+      var rows = withSound ? (await allFiles(g.hash)) || [] : [];
       rows.sort(function (x, y) { return x.name < y.name ? -1 : 1; });
-      var pack = MekkaSound.packLua(info.id, name, game.hash, game.loc, game.prof, rows);
-      files.push({ name: "Pack.lua", bytes: new TextEncoder().encode(pack) });
-      rows.forEach(function (r) { if (r.meta.rms >= 0.0005) files.push({ name: "Sound/" + r.name + ".ogg", bytes: new Uint8Array(r.ogg) }); });
-      var blob = new Blob(Workshop.zipParts("MekkaBoy_Cart_" + info.id, files, new Date()), { type: "application/zip" });
-      var zipName = name.replace(/[\\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim() + " (MekkaBoy cartridge with sound).zip";
+      var withPack = rows.length > 0, files;
+      if (g.kind === "gb") {
+        files = Workshop.gbCartridge(g.rom, info.id, name, withPack);
+        if (withPack) files.push({ name: "Pack.lua", bytes: new TextEncoder().encode(MekkaGBSound.packLua(info.id, folder, g.hash, rows, g.found, g.rom)) });
+        rows.forEach(function (r) {
+          if (g.found && r.meta && (r.meta.endless || r.meta.rms < 0.0005)) return;      // (left out of the list too)
+          if (!r.ogg) return;         // (gb-0.33: a song kept as its pieces only, gbrec.js chainPieces: listed, no file of its own)
+          files.push({ name: "Sound/" + r.name + ".ogg", bytes: new Uint8Array(r.ogg) });
+        });
+      } else {
+        files = Workshop.cartridge(g.rom, info.id, name);
+        if (withPack) {
+          var toc = files.filter(function (f) { return /\.toc$/.test(f.name); })[0];
+          toc.bytes = new TextEncoder().encode(new TextDecoder().decode(toc.bytes).replace(/\s*$/, "") + "\nPack.lua\n");
+          // (the second music program's recordings are named by start routine and number: "ma012", "sb003")
+          var own = function (r) { return /^([msl][a-z]\d\d\d|p[a-z]\d\d\d_l?\d+)$/.test(r.name); };
+          files.push({ name: "Pack.lua", bytes: new TextEncoder().encode(g.sound === "gen"
+            ? MekkaSound.genericPackLua(info.id, name, g.hash, g.found, rows)
+            : g.both && g.found ? MekkaSound.mergedPackLua(info.id, name, g.hash, g.loc, g.prof, rows.filter(function (r) { return !own(r); }), g.found, rows.filter(own))
+            : MekkaSound.packLua(info.id, name, g.hash, g.loc, g.prof, rows)) });
+          rows.forEach(function (r) { if (r.meta.rms >= 0.0005 || r.meta.loopOf || r.meta.pieceOf) files.push({ name: "Sound/" + r.name + ".ogg", bytes: new Uint8Array(r.ogg) }); });
+        }
+      }
+      var blob = new Blob(Workshop.zipParts(folder, files, new Date()), { type: "application/zip" });
+      var zipName = fileSafe(name) + (withPack ? " (MekkaBoy cartridge with sound).zip" : " (MekkaBoy cartridge).zip");
       var a = document.createElement("a");
       a.href = URL.createObjectURL(blob); a.download = zipName;
       document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
-      say("Saved “" + zipName + "” (" + mb(blob.size) + "). Your browser keeps it with your downloads. Now step 5.");
-      $("stepSoundPut").classList.remove("waiting");
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 120000);
+      var part = withPack && run ? " It has what is recorded so far; the rest carries on, and the finished one saves by itself." : "";
+      say("Saved “" + zipName + "” (" + mb(blob.size) + ") with your downloads." + (extra || "") + part + " Now step 3.");
+      $("stepPut").classList.remove("waiting");
     } catch (e) {
-      say("The folder could not be made here (" + (e && e.message || e) + "). Try again; if it keeps failing, open the Workshop in a current Chrome, Edge or Firefox.", true);
+      say("The cartridge could not be saved here (" + (e && e.message || e) + "). Try again; if it keeps failing, use a current Chrome, Edge or Firefox.", true);
     }
-    b.disabled = false;
+    $("make").disabled = !!gbSearching;
   }
 
   function init() {
-    $("sndStart").addEventListener("click", startRun);
-    $("sndCancel").addEventListener("click", function () {
+    $("make").addEventListener("click", function () {
+      if (!game) return;
+      if (game.sound && !run && !game.finished) startRun();
+      else save(!!game.sound);
+    });
+    $("makeStop").addEventListener("click", function () {
+      if (searching) { searching(); return; }
       var n = game ? game.done.size : 0;
       stopRun(); describe();
-      say("Stopped. The " + n + " finished " + (n === 1 ? "piece is" : "pieces are") + " kept in this browser; Carry on recording picks up from there, even after the tab is closed.");
-      $("sndStart").focus();
+      say("Stopped. What is recorded (" + n + " piece" + (n === 1 ? "" : "s") + ") is kept in this browser; press Carry on to finish, even after closing the tab.");
     });
-    $("sndSave").addEventListener("click", save);
-    $("sndAgain").addEventListener("click", function () {
-      if (!game || !confirm("Delete the recording of this game kept in this browser? The files you already saved stay where they are.")) return;
-      forget(game.hash).then(function () { game.done = new Map(); describe(); say("Deleted. Press Record to record it again."); });
-    });
+    $("makeSave").addEventListener("click", function () { save(true); });
+    $("saveSilent").addEventListener("click", function () { save(false); });
     window.addEventListener("beforeunload", function (e) { if (run) { e.preventDefault(); e.returnValue = ""; } });
-    // (the recorder is fetched when an Advance game is picked, not for every visitor)
   }
   document.addEventListener("DOMContentLoaded", init);
-  return { pick: pick, hide: function () { stopRun(); game = null; $("stepsSound").hidden = true; $("sndOffline").hidden = true; } };
+  return { pick: pick, hide: function () { stopRun(); game = null; }, soundFor: function (hash) { return !!(hash && Workshop.SOUND[hash]); } };
 })();
 </script>
 
@@ -886,7 +1403,7 @@ var SoundStep = (function () {
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var cart = $("cart"), file = $("file"), nameBox = $("name"), copy = $("copy"), said = $("said");
-  var advName = $("advName"), save = $("save"), advSaid = $("advSaid");
+  var advName = $("advName"), advSaid = $("advSaid");
   var packed = null;          // a Game Boy game, cut into a code
   var advance = null;         // a Game Boy Advance game: { rom, info }
 
@@ -916,7 +1433,8 @@ var SoundStep = (function () {
     $("arrow").textContent = "Step 1";
     said.textContent = "The button works once a file is in.";
     advSaid.textContent = "";
-    SoundStep.hide();
+    $("codeInstead").hidden = true;
+    Maker.hide();
   }
   function kb(n) { return Math.round(n / 1024).toLocaleString() + " KB"; }
   function mb(n) { return (n / 1048576 >= 10 ? Math.round(n / 1048576) : Math.round(n / 104857.6) / 10).toLocaleString() + " MB"; }
@@ -931,9 +1449,6 @@ var SoundStep = (function () {
     $("stickerSmall").textContent = "Ready. Step 2 is below.";
     facts([info.title || info.code, mb(info.size), "Game Boy Advance", info.chip ? "saves" : "no save chip found"]);
     $("arrow").textContent = "Drop another file to replace it";
-    $("advFolder").textContent = "MekkaBoy_Cart_" + info.id;
-    $("advCommand").textContent = "/mb cart " + info.id.toLowerCase();
-    advSaid.textContent = "The cartridge will take about " + mb(info.size * 2.75) + " on your disk.";
     var other = info.exact ? "" : " That was another version of it.";
     var saving = info.chip ? "It saves (" + info.chipWords + ")." : "No save chip was found in it: a game with passwords, or one that does not save.";
     if (!e) {
@@ -947,41 +1462,16 @@ var SoundStep = (function () {
       note((e.status === "played" ? "We have played this game at length in MekkaBoy." : "This game starts and plays in our tests; we have not played it at length yet.") +
            other + " " + saving);
     }
-    SoundStep.pick(bytes, info);
+    Maker.pick(bytes, info, "gba");
   }
-  function fileSafe(name) { return name.replace(/[\\\/:*?"<>|]/g, "").replace(/\s+/g, " ").trim() || "Game"; }
-  // Hand the zip to the viewer: the browser saves it straight away.
-  async function handOver(blob, zipName) {
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = zipName;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
-    return "saved";
-  }
-  save.addEventListener("click", function () {
-    if (!advance) return;
-    var info = advance.info, name = Workshop.cleanName(advName.value) || info.name;
-    save.disabled = true;
-    advSaid.textContent = "Making the cartridge folder…";
-    setTimeout(async function () {           // (let the line above be seen first: the cutting takes a moment)
-      try {
-        var folder = "MekkaBoy_Cart_" + info.id;
-        var files = Workshop.cartridge(advance.rom, info.id, name);
-        var blob = new Blob(Workshop.zipParts(folder, files, new Date()), { type: "application/zip" });
-        var zipName = fileSafe(name) + " (MekkaBoy cartridge).zip";
-        advSaid.textContent = "Saving \u201c" + zipName + "\u201d (" + mb(blob.size) + ")\u2026";
-        var went = await handOver(blob, zipName);
-        if (went === "saved") advSaid.textContent = "Saved \u201c" + zipName + "\u201d (" + mb(blob.size) + "). Your browser keeps it with your downloads. Now step 3.";
-        else if (went === "declined") advSaid.textContent = "Not saved. Press the button again when you want it.";
-        else advSaid.textContent = "Another save is still waiting for your answer. Finish that one, then press the button again.";
-      } catch (e) {
-        advSaid.textContent = "The cartridge could not be saved here. Open the Workshop in a current Chrome, Edge or Firefox instead.";
-      }
-      save.disabled = false;
-    }, 30);
-  });
   advName.addEventListener("input", function () {
     if (advance) $("stickerBig").textContent = advName.value.trim() || advance.info.name;
+  });
+  $("showCode").addEventListener("click", function () {
+    $("codeInstead").hidden = true;
+    $("stepsCode").hidden = false;
+    nameBox.value = advName.value.trim().slice(0, 40) || nameBox.value;
+    nameBox.focus();
   });
 
   async function take(f) {
@@ -1022,7 +1512,15 @@ var SoundStep = (function () {
       said.textContent = "Ready: " + kb(p.payload.length) + " of text.";
       if (!kind) problem("MekkaBoy does not know this cartridge type, so this game will probably not run. You can still try it.");
       else if (p.size > 2 * 1024 * 1024) problem("This is a big game. The largest one tested so far is 2 MB, so the paste may freeze the screen for several seconds.");
-      if (hash && Workshop.SOUND[hash]) note("MekkaBoy has a soundtrack recipe for " + Workshop.SOUND[hash] + ". A pasted game is silent; the addon's README explains how to add its sound later.");
+      if (hash) {
+        // a cartridge folder with its sound (when the Workshop can record it), the code as the quick way without
+        var info = { id: p.id, name: Workshop.niceName(fileName) };
+        advance = { rom: bytes, info: info };
+        $("stepsCode").hidden = true; $("stepsCart").hidden = false; $("codeInstead").hidden = false;
+        advName.value = info.name;
+        $("stickerSmall").textContent = "Ready. Step 2 is below.";
+        Maker.pick(bytes, info, "gb");
+      }
     } catch (e) {
       reset();
       problem("That file could not be read. Try the game file itself (.gb, .gbc or .gba) instead.");

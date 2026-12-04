@@ -41,8 +41,8 @@ end
 function T.Slow(e) return e.status ~= "stops" and T.Weight(e) >= T.SLOW end
 function T.Sound(e)
     if e.sound == "native" then return "music and sounds of its own" end
-    if e.sound == "own" then return "silent (it has a music program of its own)" end
-    return "sound can be recorded from your own game (Tools/soundpack_gba.py)"
+    if e.sound == "own" then return "it has a music program of its own, which the Workshop looks for; when it finds it you get the sound, when not the game is silent" end
+    return "the Workshop records its full sound from your copy"
 end
 -- a few words for a list
 function T.Short(key)
@@ -88,8 +88,9 @@ function T.Notice(rom)
     end
     if T.Slow(e) then Print(("A heavy game (%d of 10): expect it to run slow."):format(T.Weight(e))) end
     if e.sound == "native" then return end
-    if e.sound == "own" then Print("No sound: it has a music program of its own.")
-    elseif not (MB.SoundPacks and MB.SoundPacks[rom.id]) then Print("Silent until you record a soundtrack pack from your copy (mekkaboy.com/faq explains how).") end
+    if MB.SoundPacks and MB.SoundPacks[rom.id] then return end
+    if e.sound == "own" then Print("No sound in this cartridge. This game has a music program of its own: pick its file at workshop.mekkaboy.com and make the cartridge again; the Workshop looks for that program (a few minutes) and records what it finds. It does not find every game's: the page says so when it comes up empty, and the game then stays silent.")
+    else Print("No sound in this cartridge: pick the game's file at workshop.mekkaboy.com and make the cartridge again; the Workshop records its sound into it.") end
 end
 
 MB.AddCommand("tested", "tested - the Game Boy Advance games tried so far, and what to expect of them", function()
@@ -99,7 +100,7 @@ MB.AddCommand("tested", "tested - the Game Boy Advance games tried so far, and w
     Print(#keys .. " Game Boy Advance games tried so far (any other may play, play with faults, or stop). Weight: how heavy a game is for the console, 1 to 10.")
     for _, k in ipairs(keys) do
         local e = MB.TestedList[k]
-        local rest = e.status == "stops" and "" or ((" Weight %d%s. %s"):format(T.Weight(e), T.Slow(e) and ", |cffff8040runs slow|r" or "", e.sound == "native" and "MekkaBoy's own." or e.sound == "own" and "Silent." or "Sound can be recorded."))
+        local rest = e.status == "stops" and "" or ((" Weight %d%s. %s"):format(T.Weight(e), T.Slow(e) and ", |cffff8040runs slow|r" or "", e.sound == "native" and "MekkaBoy's own." or e.sound == "own" and "Sound if the Workshop finds its music program." or "Sound can be recorded."))
         print(("  %s - %s.%s"):format(e.name, SHORT[e.status], rest))
     end
 end)

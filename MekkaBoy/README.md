@@ -9,9 +9,9 @@ states, rewind and fast-forward. It closes itself in combat and pauses for ready
 checks, queues, summons, trades, duels and flight landings.
 
 MekkaBoy ships with five original games and no others. A game ROM you own can be
-added through the Workshop (https://workshop.mekkaboy.com). A game you add plays
-**without sound** unless you record a soundtrack pack from your own copy with the
-tools in the download (see Sound); the five included games have their music.
+added through the Workshop (https://workshop.mekkaboy.com), which records the
+game's sound from your copy while it makes the cartridge (see Sound); the five
+included games have their music.
 
 Not affiliated with, endorsed or sponsored by Nintendo or Blizzard
 Entertainment. Game Boy, Game Boy Color and Game Boy Advance are trademarks of
@@ -80,20 +80,21 @@ AddOns > MekkaBoy or `/mb options`.
 
 ## Adding a game you own
 
-Type `/mb setup` and follow the three steps in the window: a page in your web
-browser (the MekkaBoy Workshop; a copy ships in this folder as
-`Workshop.html`) turns your own game file into a code, and you paste the code
-into the game. The page works entirely in your browser; your game is not sent
-anywhere. The game goes on the shelf at once and is kept with your settings;
-no restart is needed.
+Open the MekkaBoy Workshop (https://workshop.mekkaboy.com, or `/mb setup`
+in game) and drop your game file on it. The page works entirely in your
+browser; your game is not sent anywhere. Press **Make the cartridge**: the
+page records what it can of the game's music, sound effects and cries from
+your copy (see Sound: not every game's can be found), then saves a zip
+holding one folder, `MekkaBoy_Cart_<NAME>`, with the game and that sound
+inside. Close the game client, put that folder in `Interface\AddOns` so
+that it sits **next to** `MekkaBoy` (not inside it, and not inside the folder
+your computer makes when it unzips: the `.toc` file must be directly inside
+`MekkaBoy_Cart_<NAME>`). Start the client again and the game is on the shelf.
 
-A Game Boy Advance game is too big to paste. Drop it on the same page and
-press **Save the cartridge**: the page saves a zip holding one folder,
-`MekkaBoy_Cart_<NAME>`. Close the game client, put that folder in
-`Interface\AddOns` so that it sits **next to** `MekkaBoy` (not inside it, and
-not inside the folder your computer makes when it unzips: the `.toc` file
-must be directly inside `MekkaBoy_Cart_<NAME>`). Start the client again and
-the game is on the shelf. The page says first whether the game has been
+A Game Boy or Game Boy Color game can also go in as a code you paste with
+`/mb setup`: it plays at once, with no restart, but without sound. A copy of
+the Workshop ships in this folder as `Workshop.html`; it makes cartridges
+without sound (recording needs the online page). The page says first whether the game has been
 tried, whether it saves, and how heavy it is for the console; `/mb tested`
 lists the tried ones in the game, each with a weight from 1 to 10 (from 6 up,
 expect it to run slow).
@@ -128,12 +129,33 @@ settings page (or `/mb save backups [game]`) puts one back.
 
 ## Sound
 
-The five games that come with MekkaBoy have their music and sounds. A game you
-add plays silently: an addon cannot make sound, only play sound files, so
-sound for your own game needs a soundtrack pack recorded from your own copy
-with the Python tools in the `Tools` folder (`soundpack.py`,
-`soundpack_gba.py`; see the notes at the top of each). The pack is part of
-your copy of the game: do not share it.
+The five games that come with MekkaBoy have their music and sounds. An addon
+cannot make sound, only play sound files, so the sound of a game you add is
+recorded ahead of time, from your own copy, by the Workshop while it makes
+the cartridge: it runs the game's own music program in your browser and
+records the songs and sounds into the cartridge folder. In the game,
+MekkaBoy plays the matching recording the moment the game starts a song or
+a sound.
+
+What you get depends on the game:
+
+- **Pokémon Red, Blue, Yellow, Gold, Silver and Crystal, and most Advance
+  games:** full sound: every song, sound effect and cry.
+- **Any other game:** the Workshop first looks for the game's music program,
+  which takes a few minutes, and records what it finds. Some games handle
+  sound in an unusual way and may get only part of their sound: a song or
+  a sound it did not find is simply not played.
+- **When it finds nothing,** the cartridge is silent, and the page says so
+  before you download it. The game itself plays the same.
+
+Because the sound is a recording, a few things differ from the real console:
+a song is not paused with the game but carries on unheard, and after a
+memory valve is loaded it starts again from its opening.
+
+A game pasted in as a code is always silent. The recording is part of your
+copy of the game: do not share it. (Offline, `Tools/addgame.py <game file>`
+makes the cartridge and records its sound in one go for the Pokémon games
+and most Advance games; `--no-sound` makes a silent one quickly.)
 
 The console has a volume wheel of its own (`/mb volume 0-100`) that leaves
 the rest of the game's sound alone, and it keeps the song going while

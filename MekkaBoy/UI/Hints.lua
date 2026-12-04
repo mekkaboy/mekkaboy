@@ -3,8 +3,9 @@
 --    did not find how to add one (the line on the idle screen was missed). The first time the console opens with no
 --    game of their own on the shelf (after the first-time questions), a card says so, with one button to add one. It
 --    comes back on the next two sessions while there is still none, then never.
---  * "Why is there no sound?" A game you add plays silently until a soundtrack pack is recorded from your own copy.
---    The first time each such game starts without one, a card says how (once per game).
+--  * "Why is there no sound?" A game you add plays silently unless its cartridge was made with its sound in it, and
+--    the Workshop cannot find the sound of every game. The first time each game starts without sound, a card says
+--    how sound gets there and that some games stay silent (once per game).
 local _, MB = ...
 
 local function ownGame()
@@ -29,7 +30,7 @@ function MB.OfferAddGame(force)
         kicker = "YOUR OWN GAMES",
         title = "Play the games you own",
         body = "MekkaBoy plays Game Boy, Game Boy Color and Game Boy Advance games from your own collection. It comes with five games of its own; any other game, you add.",
-        step = "It takes three steps: pick your game file in the Workshop, copy the code it gives you, and paste it into MekkaBoy.",
+        step = "Pick your game file in the Workshop and press Make the cartridge: you get one folder for your AddOns, with the game and whatever of its sound the Workshop could record.",
         buttons = {
             { "Add a game", function() if MB.Import and MB.Import.Open then MB.Import.Open() end end, true, 112 },
             { "Not now", nil, false, 96 },
@@ -85,25 +86,26 @@ function MB.OnGameAttached(id, kind)
     if not c or c.system == "native" or (type(c.code) == "string" and c.code:sub(1, 2) == "MB") then return end
     if MB.SoundPacks and MB.SoundPacks[id] then return end
     local opt = MB.DB().opt
-    opt.silentTold = opt.silentTold or {}
-    if opt.silentTold[id] then return end
-    opt.silentTold[id] = true
+    -- (0.27: told again once, with the new way of getting the sound)
+    opt.silentTold27 = opt.silentTold27 or {}
+    if opt.silentTold27[id] then return end
+    opt.silentTold27[id] = true
     MB.ShowSilentCard(kind)
 end
 function MB.ShowSilentCard(kind)
     local body
     if kind == "gba" then
-        body = "A game you add needs a soundtrack pack, recorded from your own copy. For most Advance games the Workshop records it in your browser: music, sound effects and cries. It takes a few minutes to half an hour."
+        body = "This cartridge has no sound in it. The Workshop records a game's sound from your copy while it makes the cartridge: most Advance games get their full sound. For the others it first looks for the game's music program, which takes a few minutes, and records what it finds. That works for some of them, not all; when it finds nothing the cartridge is silent, and the page says so. If this one was made a while ago, it is worth making again: pick the game's file at workshop.mekkaboy.com, press Make the cartridge, and put the new folder in place of this one."
     else
-        body = "A game you add needs a soundtrack pack, recorded from your own copy. For Game Boy and Game Boy Color games, the recorder in MekkaBoy's Tools folder covers the Pokémon games so far, Red through Crystal; other games play silently for now."
+        body = "This game has no sound in it. A pasted code is always silent; sound comes with a cartridge folder. Pick the game's file at workshop.mekkaboy.com and press Make the cartridge: the Workshop records the sound from your copy. Pok\195\169mon Red to Crystal get their full sound. For any other game it first looks for the game's music program, which takes a few minutes, and records what it finds. That works for a good number of games, not all; when it finds nothing the cartridge is silent, and the page says so."
     end
     MB.ShowCard(kind == "gba" and "silent_gba" or "silent_gb", {
         kicker = "SOUND",
-        title = "This game is silent for now",
+        title = "This game is silent",
         body = body,
-        step = "Step by step: mekkaboy.com/faq, under \"Why doesn't my game have sound?\"",
+        step = "Then restart the game client: it only finds new folders when it starts.",
         buttons = { { "Got it", nil, true, 96 } },
-        note = "Once a game has its pack, it plays with sound.",
+        note = "The page tells you what it recorded before you download anything.",
     })
 end
 

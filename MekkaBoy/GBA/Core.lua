@@ -1282,6 +1282,10 @@ local function buildCPU(S)
         local limit = thumb and MAX_STRETCH or 32
         while #ins < limit do
             local d0 = decode(key)
+            -- (in working memory, something that is no instruction, further on in the stretch: a game that fills in
+            -- its own code as it goes leaves a placeholder there and writes the real instruction just before
+            -- reaching it. The stretch ends short of it, and the place is read again when it is come to)
+            if d0.k == "bad" and #ins > 0 and key < 134217728 then break end
             -- our own copy, for the notes that get scribbled on it: an empty table that reads through to the decoded
             -- instruction (rather than a copy of every field, which made most of a translation's garbage)
             local mt = overlayOf[d0]
@@ -1847,6 +1851,18 @@ local function buildCPU(S)
     end
     function S.irqsAllowed() return not irqOff end
     function S.stretches() return made end
+    -- Everything translated so far is thrown away, and with it what was remembered of the cartridge's instructions;
+    -- it is all made again as it is needed. For a host that sends the game where it never goes by itself, again and
+    -- again (the sound search, trying one number after another on a routine: a wrong one can run on through data as
+    -- if it were code), where what is kept would otherwise grow without end. keep: stretches to leave in place.
+    -- Only between runs of the processor, never from inside one.
+    function S.forgetCode(keep)
+        for k in pairs(blocks) do
+            if not (keep and keep[k]) then blocks[k] = nil end
+        end
+        decodeCache, overlayOf, wantedMemo = {}, {}, {}
+        made = 0
+    end
     function S.cpuState()
         return { mode = mode, irqOff = irqOff, cpsr = getCPSR((S.key % 2) * 32), key = S.key }
     end
@@ -2153,6 +2169,165 @@ local function buildBIOS(S)
     local waiting, waitFlags = false, 0
     local names = {}
     S.biosCalls = names
+    -- ---- the built-in sound mixer ----
+    -- The console's built-in program has a sound mixer that a game may use instead of carrying its own: the game
+    -- hands over a work area (0x1A), says how many voices and at what rate (0x1B), and from then on fills in a voice
+    -- (a sample in the cartridge, a pitch, loudness left and right, how it swells and dies away) and marks it
+    -- "start". Once a frame it calls "mix" (0x1C) and, right after the frame's interrupt, "play what was mixed"
+    -- (0x1D). A game that does this is silent unless the mixing is done here. What a game sees of the work area is
+    -- public (the voices: 64 bytes each, from 0x50 on; the mixed sound after them); everything else about it is
+    -- this stand-in's own business, and is written from the description of what the calls do, not from the console's.
+    --   a voice, as the game fills it in:  +0 state (0x80 start, +0x40 let go, 0 stopped)   +2/+3 loudness right/left
+    --     +4 swell  +5 fade  +6 hold level  +7 die-away (each a step per frame)   +0x20 pitch (samples a second)
+    --     +0x24 the sample: +2 0x4000 if it goes round, +8 where it goes round from, +12 its length, +16 the bytes
+    --   kept here by the stand-in:  +9 loudness now   +0x18 samples left   +0x1C part-sample   +0x28 where it has got to
+    -- The mixed sound goes in two halves of the area's buffer, turn about, so the half being played is never the
+    -- half being written. With nothing listening (S.listen: the game client cannot play it) the voices are only
+    -- moved along, so that a game waiting for a sound to finish sees it finish.
+    local SND_N = { 96, 132, 176, 224, 264, 304, 352, 448, 528, 608, 672, 704 }     -- samples a frame, by rate chosen
+    local sndArea, sndRate, sndVoices, sndVol, sndHalf, sndOn = 0, 4, 8, 15, 0, true
+    local SND_VOICE, SND_BUF, SND_HALF, SND_SIDE = 0x50, 0x350, 792, 1584
+    local mixR, mixL = {}, {}
+    local function sndMode(m)
+        local voices, vol, rate, da = floor(m / 256) % 16, floor(m / 4096) % 16, floor(m / 65536) % 16, floor(m / 1048576) % 16
+        if voices >= 1 and voices <= 12 then sndVoices = voices end
+        if vol > 0 then sndVol = vol end
+        if da >= 8 and da <= 11 then S.ioWrite(0x88, S.io[0x88] % 16384 + (da - 8) * 16384) end
+        if rate >= 1 and rate <= 12 then
+            sndRate = rate
+            S.ioWrite(0x102, 0)
+            S.ioWrite(0x100, 65536 - 280896 / SND_N[rate])     -- (a frame's worth of the clock, shared out exactly)
+            S.ioWrite(0x102, 0x80)
+        end
+    end
+    local function sndStop()
+        S.ioWrite(0xC6, 0)
+        S.ioWrite(0xD2, 0)
+    end
+    local function sndInit(area)
+        if area < 0x02000000 or area >= 0x04000000 then return end
+        sndStop()
+        sndArea, sndHalf, sndOn = area, 0, true
+        sndRate, sndVoices, sndVol = 4, 8, 15
+        S.ioWrite(0x84, 0x8F)                   -- sound on
+        S.ioWrite(0x82, 0xA90E)                 -- one stream to the right, one to the left, both paced by timer 0
+        for v = 0, 11 do wr8(area + SND_VOICE + v * 64, 0) end
+        sndMode(0x00040000)
+    end
+    local function sndMain()
+        local area = sndArea
+        if area == 0 then return end
+        local n = SND_N[sndRate]
+        local hz = floor(16777216 / (280896 / n) + 0.5)
+        local hear = S.listen and true or false
+        if hear then for i = 1, n do mixR[i], mixL[i] = 0, 0 end end
+        for v = 0, sndVoices - 1 do
+            local c = area + SND_VOICE + v * 64
+            local sf = rd8(c)
+            if sf ~= 0 then
+                local wave = rd32(c + 0x24)
+                local env = rd8(c + 9)
+                if sf >= 128 then                -- "start": from the top of the sample, from silence
+                    wr32(c + 0x28, wave + 16)
+                    wr32(c + 0x18, rd32(wave + 12))
+                    wr32(c + 0x1C, 0)
+                    env = 0
+                    sf = sf % 128 - sf % 64 + 3 + ((rd16(wave + 2) >= 0x4000) and 16 or 0)
+                end
+                -- how loud this frame: swelling (3), fading to the hold level (2), holding (1), or let go
+                local ph = sf % 4
+                if sf % 128 >= 64 then
+                    env = floor(env * rd8(c + 7) / 256)
+                    if env == 0 then sf = 0 end
+                elseif ph == 3 then
+                    env = env + rd8(c + 4)
+                    if env >= 255 then env = 255 sf = sf - 1 end
+                elseif ph == 2 then
+                    local hold = rd8(c + 6)
+                    env = floor(env * rd8(c + 5) / 256)
+                    if env <= hold then
+                        env = hold
+                        sf = sf - 1
+                        if hold == 0 then sf = 0 end
+                    end
+                end
+                if sf ~= 0 then
+                    local at, left, part, step = rd32(c + 0x28), rd32(c + 0x18), rd32(c + 0x1C), rd32(c + 0x20)
+                    local size, from = rd32(wave + 12), rd32(wave + 8)
+                    local round = sf % 32 >= 16 and from < size
+                    if left == 0 or left > size or step >= hz * 256 then sf = 0
+                    elseif hear then
+                        local vr = floor(rd8(c + 2) * env / 256) * sndVol / 15
+                        local vl = floor(rd8(c + 3) * env / 256) * sndVol / 15
+                        local smp = rd8(at)
+                        if smp >= 128 then smp = smp - 256 end
+                        for i = 1, n do
+                            mixR[i], mixL[i] = mixR[i] + smp * vr, mixL[i] + smp * vl
+                            part = part + step
+                            if part >= hz then
+                                local k = floor(part / hz)
+                                part = part - k * hz
+                                if k >= left then
+                                    if not round then sf = 0 break end
+                                    k = (k - left) % (size - from)
+                                    at, left = wave + 16 + from, size - from
+                                end
+                                at, left = at + k, left - k
+                                smp = rd8(at)
+                                if smp >= 128 then smp = smp - 256 end
+                            end
+                        end
+                    else
+                        local k = floor((part + step * n) / hz)
+                        part = part + step * n - k * hz
+                        if k >= left then
+                            if not round then sf = 0
+                            else
+                                k = (k - left) % (size - from)
+                                at, left = wave + 16 + from, size - from
+                            end
+                        end
+                        at, left = at + k, left - k
+                    end
+                    if sf ~= 0 then
+                        wr32(c + 0x28, at)
+                        wr32(c + 0x18, left)
+                        wr32(c + 0x1C, part)
+                    end
+                end
+                wr8(c + 9, env)
+                wr8(c, sf)
+            end
+        end
+        if hear then
+            local right = area + SND_BUF + sndHalf * SND_HALF
+            local left = right + SND_SIDE
+            local a, b = 0, 0
+            for i = 1, n do
+                a, b = floor(mixR[i] / 256), floor(mixL[i] / 256)
+                if a > 127 then a = 127 elseif a < -128 then a = -128 end
+                if b > 127 then b = 127 elseif b < -128 then b = -128 end
+                wr8(right + i - 1, a % 256)
+                wr8(left + i - 1, b % 256)
+            end
+            for i = n, n + 7 do wr8(right + i, a % 256) wr8(left + i, b % 256) end     -- (a little over, for a late frame)
+        end
+        sndHalf = 1 - sndHalf
+    end
+    local function sndVSync()
+        if sndArea == 0 or not sndOn then return end
+        -- the half that "mix" finished last is played from its start
+        local right = sndArea + SND_BUF + (1 - sndHalf) * SND_HALF
+        local left = right + SND_SIDE
+        sndStop()
+        S.ioWrite(0xBC, right % 65536) S.ioWrite(0xBE, floor(right / 65536))
+        S.ioWrite(0xC0, 0x00A0) S.ioWrite(0xC2, 0x0400) S.ioWrite(0xC4, 4)
+        S.ioWrite(0xC8, left % 65536) S.ioWrite(0xCA, floor(left / 65536))
+        S.ioWrite(0xCC, 0x00A4) S.ioWrite(0xCE, 0x0400) S.ioWrite(0xD0, 4)
+        S.ioWrite(0xC6, 0xB640)
+        S.ioWrite(0xD2, 0xB640)
+    end
+
     local function call(n, nextKey, selfKey)
         names[n] = (names[n] or 0) + 1
         if n == 0x06 or n == 0x07 then
@@ -2216,8 +2391,17 @@ local function buildBIOS(S)
         elseif n == 0x16 then unfilter(r[0], r[1], false, false)
         elseif n == 0x17 then unfilter(r[0], r[1], false, true)
         elseif n == 0x18 then unfilter(r[0], r[1], true, false)
+        elseif n == 0x1C then sndMain()
+        elseif n == 0x1D then sndVSync()
+        elseif n == 0x1A then sndInit(r[0])
+        elseif n == 0x1B then sndMode(r[0])
+        elseif n == 0x1E then
+            if sndArea ~= 0 then for v = 0, 11 do wr8(sndArea + SND_VOICE + v * 64, 0) end end
+        elseif n == 0x19 then S.ioWrite(0x88, S.io[0x88] - S.io[0x88] % 1024 + ((r[0] ~= 0) and 0x200 or 0))
+        elseif n == 0x28 then sndOn = false sndStop()
+        elseif n == 0x29 then sndOn = true
         end
-        -- (the sound driver calls, 0x19-0x1E and 0x20 on, are accepted and ignored)
+        -- (the built-in music player's own calls, 0x20-0x27 and 0x2A, are accepted and ignored: no game tried uses them)
         return nextKey
     end
     S.biosTime = {}
@@ -2229,9 +2413,19 @@ local function buildBIOS(S)
         S.biosTime[n] = (S.biosTime[n] or 0) + timer() - t
         return k
     end
-    function S.resetBIOS() waiting = false end
-    function S.biosSave() return { waiting = waiting, waitFlags = waitFlags } end
-    function S.biosLoad(t) waiting, waitFlags = t.waiting and true or false, t.waitFlags or 0 end
+    function S.resetBIOS() waiting = false sndArea, sndRate, sndVoices, sndVol, sndHalf, sndOn = 0, 4, 8, 15, 0, true end
+    function S.biosSave()
+        return { waiting = waiting, waitFlags = waitFlags,
+                 snd = (sndArea ~= 0) and { sndArea, sndRate, sndVoices, sndVol, sndHalf, sndOn and 1 or 0 } or nil }
+    end
+    function S.biosLoad(t)
+        waiting, waitFlags = t.waiting and true or false, t.waitFlags or 0
+        local d = type(t.snd) == "table" and t.snd or nil       -- (a photograph from before 0.27, or of a game with its own mixer: none)
+        sndArea, sndRate, sndVoices, sndVol, sndHalf, sndOn = 0, 4, 8, 15, 0, true
+        if d and type(d[1]) == "number" and SND_N[d[2]] and type(d[3]) == "number" and type(d[4]) == "number" then
+            sndArea, sndRate, sndVoices, sndVol, sndHalf, sndOn = d[1], d[2], d[3], d[4], (d[5] == 1) and 1 or 0, d[6] ~= 0
+        end
+    end
 end
 
 -- ------------------------------------------------------------------- the screen ---
@@ -3492,17 +3686,53 @@ local function buildSystem(S)
     local tReload, tCtl, tStart, tValue = { [0] = 0, 0, 0, 0 }, { [0] = 0, 0, 0, 0 }, { [0] = 0, 0, 0, 0 }, { [0] = 0, 0, 0, 0 }
     local PRESCALE = { [0] = 1, 64, 256, 1024 }
     local nextAlarm = math.huge
+    -- (for the soundtrack recorder only: when a sound copy that asks for an interrupt has next fed sixteen bytes;
+    -- set further down, where recorded sound is listened to)
+    local fifoNext, fifoFire = nil, nil
     local sioAt = math.huge         -- when a transfer this console started on the link port will be done
+    -- (a timer set to count the timer before it running over, rather than the clock ("count-up"): how many times
+    -- timer p ran over after `since`, up to now. Timer p's run-overs fall at even steps from its next one, for as
+    -- long as it is left alone; whenever it is touched, the timer counting it is brought up to date first)
+    local function ranOver(p, since)
+        local ctl = tCtl[p]
+        if ctl % 256 < 128 or floor(ctl / 4) % 2 == 1 then return 0 end
+        local presc = PRESCALE[ctl % 4]
+        local first = tStart[p] + (65536 - tValue[p]) * presc
+        local span = (65536 - tReload[p]) * presc
+        return floor((S.cyc - first) / span) - floor((since - first) / span)
+    end
     local function timerNow(i)
         local ctl = tCtl[i]
-        if ctl % 256 < 128 or floor(ctl / 4) % 2 == 1 then return tValue[i] end
-        local total = tValue[i] + floor((S.cyc - tStart[i]) / PRESCALE[ctl % 4])
+        if ctl % 256 < 128 then return tValue[i] end
+        local total
+        if floor(ctl / 4) % 2 == 1 then
+            if i == 0 then return tValue[i] end
+            total = tValue[i] + ranOver(i - 1, tStart[i])
+        else total = tValue[i] + floor((S.cyc - tStart[i]) / PRESCALE[ctl % 4]) end
         if total < 65536 then return total end
         local span = 65536 - tReload[i]
         return tReload[i] + (total - 65536) % span
     end
+    -- Recorded sound is fed to the speaker by the bulk-copy hardware, sixteen bytes at a time, each time the speaker's
+    -- queue has room (see "for the soundtrack recorder" below: none of that copying is really done here). A game may
+    -- ask for an interrupt at every such feeding, and count them to know how far through its sound it is: it stops
+    -- dead, waiting, if they never come. So when one is asked for it is given: every sixteen run-overs of the timer
+    -- that sets the pace, counted from when the feeding was switched on. (fBase: when the last one fell.)
+    local fBase = { 0, 0 }
+    local function fedAt(i)
+        local ctl = io[0xBA + i * 12]
+        if ctl < 49152 or floor(ctl / 4096) % 4 ~= 3 then return math.huge end      -- (on, and asking to be told)
+        local tc = tCtl[floor(io[0x82] / POW[(i == 1) and 10 or 14]) % 2]
+        if tc % 256 < 128 or floor(tc / 4) % 2 == 1 then return math.huge end
+        return fBase[i] + 16 * (65536 - tReload[floor(io[0x82] / POW[(i == 1) and 10 or 14]) % 2]) * PRESCALE[tc % 4]
+    end
     local function alarms()
         nextAlarm = math.huge
+        if not S.listen and (io[0xC6] >= 49152 or io[0xD2] >= 49152) then
+            local a, b = fedAt(1), fedAt(2)
+            if a < nextAlarm then nextAlarm = a end
+            if b < nextAlarm then nextAlarm = b end
+        end
         for i = 0, 3 do
             local ctl = tCtl[i]
             if ctl % 256 >= 128 and floor(ctl / 64) % 2 == 1 and floor(ctl / 4) % 2 == 0 then
@@ -3513,13 +3743,41 @@ local function buildSystem(S)
                     at = at + (floor((S.cyc - at) / span) + 1) * span
                 end
                 if at < nextAlarm then nextAlarm = at end
+            elseif i > 0 and ctl % 256 >= 128 and floor(ctl / 64) % 2 == 1 then
+                -- counting timer i-1: it runs over when that one has run over as many times as it has left to count
+                local pc = tCtl[i - 1]
+                if pc % 256 >= 128 and floor(pc / 4) % 2 == 0 then
+                    local presc = PRESCALE[pc % 4]
+                    local first = tStart[i - 1] + (65536 - tValue[i - 1]) * presc
+                    local span = (65536 - tReload[i - 1]) * presc
+                    local left = 65536 - (tValue[i] + ranOver(i - 1, tStart[i]))
+                    if left < 1 then left = 1 end
+                    local at = first + (floor((S.cyc - first) / span) + left) * span
+                    if at < nextAlarm then nextAlarm = at end
+                end
             end
         end
         if sioAt < nextAlarm then nextAlarm = sioAt end
+        if S.listen and fifoNext then
+            local at = fifoNext()
+            if at < nextAlarm then nextAlarm = at end
+        end
     end
     local sioDone
     local function timerFire()
         if sioAt <= S.cyc then sioDone() end
+        -- (with someone listening, the listener's own count of bytes fed raises these: see fifoFire)
+        if not S.listen and (io[0xC6] >= 49152 or io[0xD2] >= 49152) then
+            for i = 1, 2 do
+                local at = fedAt(i)
+                if at <= S.cyc then
+                    IF = GBA.bor(IF, 256 * POW[i])
+                    local span = at - fBase[i]
+                    fBase[i] = at + floor((S.cyc - at) / span) * span
+                end
+            end
+        end
+        if S.listen and fifoFire then fifoFire() end
         for i = 0, 3 do
             local ctl = tCtl[i]
             if ctl % 256 >= 128 and floor(ctl / 64) % 2 == 1 and floor(ctl / 4) % 2 == 0 then
@@ -3532,6 +3790,13 @@ local function buildSystem(S)
                     local over = S.cyc - first
                     tStart[i] = S.cyc - over % span
                     tValue[i] = tReload[i]
+                end
+            elseif i > 0 and ctl % 256 >= 128 and floor(ctl / 64) % 2 == 1 then
+                local total = tValue[i] + ranOver(i - 1, tStart[i])
+                if total >= 65536 then
+                    IF = GBA.bor(IF, 8 * POW[i])
+                    local v = tReload[i] + (total - 65536) % (65536 - tReload[i])
+                    tValue[i], tStart[i] = v, S.cyc
                 end
             end
         end
@@ -3645,12 +3910,18 @@ local function buildSystem(S)
     -- listener is told which bytes those would have been (S.listen.fifo). The four tone and noise
     -- channels inherited from the Game Boy are driven through registers; the listener is told of
     -- every byte written to them (S.listen.psg).
-    local aPtr, aLast, aFrac = { 0, 0 }, { 0, 0 }, { 0, 0 }
+    -- A sound copy can be set to interrupt (bit 14 of its control word): the console then interrupts each time
+    -- the copy has fed the speaker another sixteen bytes. A few music programs count those interrupts to know when
+    -- their sound buffer has been played to its end and the copy must be sent back to its start (Metroid Fusion's);
+    -- without them the copy runs on through memory. Only worked out while someone is listening (aCount: bytes fed
+    -- since the copy was started, in sixteens).
+    local aPtr, aLast, aFrac, aCount = { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }
     local function soundFlush(i)
         local L = S.listen
         if not L then return end
         local now = S.cyc
-        if dOn[i] and floor(io[0xBA + i * 12] / 4096) % 4 == 3 then
+        local ctl = io[0xBA + i * 12]
+        if dOn[i] and floor(ctl / 4096) % 4 == 3 then
             local t = floor(io[0x82] / POW[(i == 1) and 10 or 14]) % 2
             local per = (65536 - tReload[t]) * PRESCALE[tCtl[t] % 4]
             if tCtl[t] % 256 >= 128 then
@@ -3660,12 +3931,42 @@ local function buildSystem(S)
                 if whole > 0 then
                     L.fifo(i, aPtr[i], whole, aLast[i], per)
                     aPtr[i] = aPtr[i] + whole
+                    if floor(ctl / 16384) % 2 == 1 then
+                        local c = aCount[i] + whole
+                        if c >= 16 then IF = GBA.bor(IF, 256 * POW[i]) end
+                        aCount[i] = c % 16
+                    end
                 end
             end
         end
         aLast[i] = now
     end
     function S.soundFlush() soundFlush(1) soundFlush(2) end
+    local function fifoWants(i)
+        local ctl = io[0xBA + i * 12]
+        if not (dOn[i] and floor(ctl / 4096) % 4 == 3 and floor(ctl / 16384) % 2 == 1) then return nil end
+        local t = floor(io[0x82] / POW[(i == 1) and 10 or 14]) % 2
+        if tCtl[t] % 256 < 128 then return nil end
+        return (65536 - tReload[t]) * PRESCALE[tCtl[t] % 4]
+    end
+    fifoNext = function()
+        local at = math.huge
+        for i = 1, 2 do
+            local per = fifoWants(i)
+            if per then
+                local a = aLast[i] + math.ceil((16 - aCount[i] - aFrac[i]) * per)
+                if a <= S.cyc then a = S.cyc + 1 end
+                if a < at then at = a end
+            end
+        end
+        return at
+    end
+    fifoFire = function()
+        for i = 1, 2 do
+            local per = fifoWants(i)
+            if per and aLast[i] + (16 - aCount[i] - aFrac[i]) * per <= S.cyc then soundFlush(i) end
+        end
+    end
     local byteWrite = false
     local function ioWrite(o, v)
         if S.listen then
@@ -3711,18 +4012,30 @@ local function buildSystem(S)
                     local c = io[b + 8]
                     if c == 0 then c = (i == 3) and 65536 or 16384 end
                     dCnt[i] = c
-                    if i == 1 or i == 2 then aPtr[i], aFrac[i], aLast[i] = dSrc[i], 0, S.cyc end
+                    if i == 1 or i == 2 then
+                        aPtr[i], aFrac[i], aLast[i], aCount[i] = dSrc[i], 0, S.cyc, 0
+                        fBase[i] = S.cyc
+                        if floor(v / 16384) % 2 == 1 then alarms() S.stopAt = 0 end
+                    end
                     if floor(v / 4096) % 4 == 0 then dmaRun(i) end
                 end
             else dOn[i] = false end
         elseif o >= 0x100 and o < 0x110 then
             local i = (o - 0x100 - o % 4) / 4
-            if o % 4 == 0 then tReload[i] = v
+            -- (a timer counting this one is brought up to date before this one changes)
+            if i < 3 and tCtl[i + 1] % 256 >= 128 and floor(tCtl[i + 1] / 4) % 2 == 1 then
+                tValue[i + 1] = timerNow(i + 1)
+                tStart[i + 1] = S.cyc
+            end
+            if o % 4 == 0 then tReload[i] = v alarms()
             else
                 local wasOn = tCtl[i] % 256 >= 128
                 local now = timerNow(i)
                 tCtl[i] = v % 256
-                if v % 256 >= 128 and not wasOn then tValue[i] = tReload[i] else tValue[i] = now end
+                if v % 256 >= 128 and not wasOn then
+                    tValue[i] = tReload[i]
+                    if i < 2 then fBase[1], fBase[2] = S.cyc, S.cyc end     -- (the feeding's pace starts with its timer)
+                else tValue[i] = now end
                 tStart[i] = S.cyc
                 alarms()
                 S.stopAt = 0
@@ -3863,7 +4176,8 @@ local function buildSystem(S)
         return { io = regs, IE = IE, IF = IF, IME = IME, vcount = vcount, inVBlank = inVBlank, inHBlank = inHBlank, frameNo = S.frameNo,
                  tReload = four(tReload), tCtl = four(tCtl), tStart = four(tStart), tValue = four(tValue),
                  dSrc = four(dSrc), dDst = four(dDst), dCnt = four(dCnt), dOn = four(dOn),
-                 aPtr = { aPtr[1], aPtr[2] }, aLast = { aLast[1], aLast[2] }, aFrac = { aFrac[1], aFrac[2] },
+                 aPtr = { aPtr[1], aPtr[2] }, aLast = { aLast[1], aLast[2] }, aFrac = { aFrac[1], aFrac[2] }, aCount = { aCount[1], aCount[2] },
+                 fBase = { fBase[1], fBase[2] },
                  refX = { S.refX[2], S.refX[3] }, refY = { S.refY[2], S.refY[3] }, mixerQuieted = S.mixerQuieted and true or false }
     end
     function S.sysLoad(t)
@@ -3873,7 +4187,9 @@ local function buildSystem(S)
         S.frameNo = t.frameNo
         unfour(tReload, t.tReload) unfour(tCtl, t.tCtl) unfour(tStart, t.tStart) unfour(tValue, t.tValue)
         unfour(dSrc, t.dSrc) unfour(dDst, t.dDst) unfour(dCnt, t.dCnt) unfour(dOn, t.dOn, true)
-        for i = 1, 2 do aPtr[i], aLast[i], aFrac[i] = t.aPtr[i], t.aLast[i], t.aFrac[i] end
+        for i = 1, 2 do aPtr[i], aLast[i], aFrac[i], aCount[i] = t.aPtr[i], t.aLast[i], t.aFrac[i], t.aCount and t.aCount[i] or 0 end
+        local fb = type(t.fBase) == "table" and t.fBase or nil       -- (a photograph from before 0.27 has none)
+        for i = 1, 2 do fBase[i] = fb and type(fb[i]) == "number" and fb[i] or S.cyc end
         S.refX[2], S.refX[3], S.refY[2], S.refY[3] = t.refX[1], t.refX[2], t.refY[1], t.refY[2]
         S.mixerQuieted = t.mixerQuieted and true or false
         S.bitmapMode = io[0] % 8 >= 3
@@ -4067,6 +4383,29 @@ local function buildState(S)
 end
 
 -- opts.bank(n) -> the n-th 16K piece of the game (n from 0), opts.size = bytes in the game
+-- Which save chip a cartridge carries, read from the name its save routines carry (the same test Tools/gba2lua.py
+-- and the Workshop make when they cut a cartridge up). For hosts that hold a bare game with no label beside it: the
+-- sound recorder, test rigs. bank(n) gives the n-th piece (from 0); nil when the game names no chip.
+-- A game told it has the wrong chip can hang at its first look at its save: one with the serial chip waits for a
+-- "ready" bit that flash never gives.
+function GBA.chipOf(bank, size, bankSize)
+    bankSize = bankSize or 16384
+    local TAGS = { { "FLASH1M_V", "flash128" }, { "FLASH512_V", "flash64" }, { "FLASH_V", "flash64" },
+                   { "EEPROM_V", "eeprom" }, { "SRAM_F_V", "sram" }, { "SRAM_V", "sram" } }
+    local found, tail = {}, ""
+    for n = 0, math.ceil(size / bankSize) - 1 do
+        local s = bank(n)
+        if type(s) ~= "string" then break end
+        local text = tail .. s                  -- (with the end of the piece before, for a name that straddles two)
+        for i = 1, #TAGS do
+            if not found[i] and text:find(TAGS[i][1], 1, true) then found[i] = true end
+        end
+        tail = s:sub(-11)
+    end
+    for i = 1, #TAGS do if found[i] then return TAGS[i][2] end end
+    return nil
+end
+
 function GBA.new(opts)
     local S = { romSize = opts.size, bankSize = opts.bankSize or 16384 }
     local banks = {}

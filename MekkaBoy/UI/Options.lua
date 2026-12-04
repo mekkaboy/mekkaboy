@@ -283,7 +283,7 @@ local function build()
         function(v) return MB.ColorwayNames[MB.Colorways[v] or "gunmetal"] end), 20, 26)
 
     heading("Sound")
-    place(check(panel, "Play the game's music and sounds", "A game needs a soundtrack pack made from your own copy; a pasted game is silent. See the README.",
+    place(check(panel, "Play the game's music and sounds", "A game gets its sound when the Workshop makes its cartridge folder from your copy; a pasted code is silent.",
         function() return MB.Opt("sound", true) end, function(v) MB.Sound.SetEnabled(v) end), 16, 24)
     place(check(panel, "Keep the sound going while another window is in front", "On: while the console is open, WoW's \"Sound in Background\" setting is switched on (for all of WoW's sound), and put back when the console closes. Off: WoW goes silent when you switch to another window, as it normally does, and the game's song starts over when you come back.",
         function() return MB.Opt("soundBackground", true) end, function(v) MB.Sound.SetBackground(v) end), 16, 24)
