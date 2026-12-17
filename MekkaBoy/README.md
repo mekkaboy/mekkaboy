@@ -126,6 +126,12 @@ Also `/mb save copy [game]` and `/mb save paste`.
 its save, and it keeps one before a save is replaced (Start over, a pasted
 save, a backup put back). The last 5 per game are kept; **Backups** on the
 settings page (or `/mb save backups [game]`) puts one back.
+A game whose save is gone stays on the Your saves list while it has backups.
+
+**Memory valves.** F1 to F4 load a valve, Shift with them saves. On the
+console, left-click a valve to load it (it asks first) and right-click to save;
+Shift-right-click empties it (`/mb empty <1-4>` too). Loaded one by mistake?
+`/mb undo` puts you back where you were.
 
 ## Sound
 

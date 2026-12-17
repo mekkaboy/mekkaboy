@@ -321,7 +321,7 @@ for n, c in ipairs(Lay.mem) do
     local btn = hot("mem" .. n, c[1], c[2], c[3] * 2 + 4, c[3] * 2 + 4, 40, 0.5, 0.8, 1)
     tip(btn, function() return "Memory valve " .. n end, function()
         local when = MB.StateInfo and MB.StateInfo(n)
-        return (when and ("Holds a save from " .. when .. ".") or "Empty.") .. "\nLeft-click: load.  Right-click: save."
+        return (when and ("Holds a save from " .. when .. ".") or "Empty.") .. "\nLeft-click: load.  Right-click: save.\nShift-right-click: empty."
     end)
     btn:SetScript("OnClick", function(_, mouseButton)
         if MB.OnMemory then MB.OnMemory(n, mouseButton == "RightButton") end
@@ -420,7 +420,7 @@ for n = 1, 4 do
     b:SetPoint("LEFT", bar, "LEFT", (n - 1) * 30, 0)
     tip(b, function() return "Memory valve " .. n end, function()
         local when = MB.StateInfo and MB.StateInfo(n)
-        return (when and ("Holds a save from " .. when .. ".") or "Empty.") .. "\nLeft-click: load.  Right-click: save."
+        return (when and ("Holds a save from " .. when .. ".") or "Empty.") .. "\nLeft-click: load.  Right-click: save.\nShift-right-click: empty."
     end)
     b:SetScript("OnClick", function(_, mouseButton) if MB.OnMemory then MB.OnMemory(n, mouseButton == "RightButton") end end)
     mems[n] = b

@@ -7,7 +7,7 @@ local addonName, MB = ...
 -- two MekkaBoys tell each other both when they share a group (Hello.lua).
 -- PROTOCOL only changes when the link's messages change in a way an older
 -- copy could not follow; that, not the version, is what stops two from linking.
-MB.VERSION = "0.27.1-beta"
+MB.VERSION = "0.27.2-beta"
 MB.PROTOCOL = 1
 -- "stable" (the Release on CurseForge) or "alpha" (the testers' build, and this source tree): a stable build leaves out
 -- what has not been proven with real players yet (dev/make_release.py --channel sets it; see MB.Alpha's callers)
@@ -232,7 +232,10 @@ MB.commands = {}
 MB.commandOrder = {}
 function MB.AddCommand(name, help, run)
     MB.commands[name] = { run = run, help = help }
-    if help ~= "" then MB.commandOrder[#MB.commandOrder + 1] = name end
+    if help ~= "" then
+        for _, n in ipairs(MB.commandOrder) do if n == name then return end end    -- (a command added twice is listed once)
+        MB.commandOrder[#MB.commandOrder + 1] = name
+    end
 end
 
 -- /mb clock: the time our own games go by, beside the computer's (for anyone wondering why a pet is asleep)

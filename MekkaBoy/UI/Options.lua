@@ -203,7 +203,7 @@ local function gamePicker(x, top)
         return r
     end
     local function openList()
-        local games = MB.SavedGames and MB.SavedGames() or {}
+        local games = MB.SavedGames and MB.SavedGames(true) or {}
         for _, r in ipairs(rows) do r:Hide() end
         if #games == 0 then
             local r = row(1)
@@ -234,7 +234,7 @@ local function gamePicker(x, top)
         -- (a game whose save is gone since, or that was removed, is no longer a choice)
         if chosen then
             local still = false
-            for _, c in ipairs(MB.SavedGames and MB.SavedGames() or {}) do if c.id == chosen.id then still = true end end
+            for _, c in ipairs(MB.SavedGames and MB.SavedGames(true) or {}) do if c.id == chosen.id then still = true end end
             if not still then chosen = nil label:SetText("Choose a game") end
         end
         setGo()
@@ -266,6 +266,8 @@ local function build()
         function() return MB.Opt("auto", true) end, function(v) db().opt.auto = v end), 16, 24)
     place(check(panel, "Pick up exactly where I left off after logging out", "The game is exactly as you left it, mid-step. Off: a game starts from its own save.",
         function() return MB.Opt("resume", true) end, function(v) db().opt.resume = v end), 16, 24)
+    check(panel, "Ask before loading a valve by click", "A click on a memory valve asks first. The F1 to F4 keys load straight away. Either way, /mb undo takes you back.",
+        function() return MB.Opt("askValve", true) end, function(v) db().opt.askValve = v end):SetPoint("TOPLEFT", panel, "TOPLEFT", 300, y)
     place(check(panel, "Show the button on the minimap", nil,
         function() return MB.Opt("minimap", true) end, function(v) db().opt.minimap = v if MB.ApplyMinimapButton then MB.ApplyMinimapButton() end end), 16, 40)
     gamePicker(320, y + 4)

@@ -286,10 +286,13 @@ local function pickGame(rest)
     if not id then Print("Put the game in the console first, or name it: /mb save copy emerald.") end
     return id
 end
-MB.AddCommand("save", "save copy [game] | save paste | save backups [game] - copy a save out as a code, put one back, or see the backups", function(rest)
+-- (0.27.2) /mb save [1-4] saves to a memory valve (GB/Console.lua); since 0.26 this command had replaced that one
+local valveSave = MB.commands.save and MB.commands.save.run
+MB.AddCommand("save", "save [1-4] | save copy [game] | save paste | save backups [game] - save to a memory valve, or copy a save out as a code, put one back, or see the backups", function(rest)
     local verb, more = (rest or ""):match("^%s*(%S*)%s*(.*)$")
     verb = (verb or ""):lower()
-    if verb == "copy" or verb == "export" then local id = pickGame(more) if id then MB.CopySave(id) end
+    if valveSave and tonumber(verb) then valveSave(verb)
+    elseif verb == "copy" or verb == "export" then local id = pickGame(more) if id then MB.CopySave(id) end
     elseif verb == "paste" or verb == "import" then MB.PasteSave()
     elseif verb == "backups" or verb == "backup" then local id = pickGame(more) if id then MB.ShowBackups(id) end
     else Print("/mb save copy [game] copies a save out as a code. /mb save paste puts one back. /mb save backups [game] shows the copies MekkaBoy kept.") end

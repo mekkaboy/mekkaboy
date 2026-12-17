@@ -1082,6 +1082,10 @@ local function buildCPU(S)
             d.k, d.len, d.term, d.link = "b", 4, true, at + 4 + 1
             d.target = (at + 4 + o * 4096 + op2 % 2048 * 2) % W + 1
             d.cyc = d.cyc * 2
+        elseif top >= 0xF8 then
+            -- the second half of a long branch, on its own: jump to LR plus the offset and leave the way back
+            -- in LR. Real hardware allows this; some games and ROM hacks use it as a short "call what LR holds".
+            d.k, d.off, d.term, d.exits = "bl2", op % 2048 * 2, true, true
         else
             d.k, d.term, d.exits = "bad", true, true
         end
@@ -1696,6 +1700,11 @@ local function buildCPU(S)
         function gen.swi(d)
             local nextKey, selfKey = d.at + d.len + (thumb and 1 or 0), d.at + (thumb and 1 or 0)
             emit(("@WB@ do return swi(%s, %s, %s), %s end"):format(d.n, nextKey, selfKey, looping and ("c + " .. (cycles + 3)) or tostring(cycles + 3)))
+        end
+        function gen.bl2(d)
+            emit(("t = (%s + %s) %% 4294967296"):format(R(14, d), d.off))
+            emit(("%s = %s"):format(D(14), d.at + 2 + 1))
+            jumpT(d, "thumb")
         end
         function gen.bad(d)
             emit(("@WB@ undefined(%s, %s)"):format(d.at, d.op))

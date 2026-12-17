@@ -792,19 +792,41 @@ local function saveSlot(n)
     flash(("Saved to valve %d"):format(n))
 end
 
-local function loadSlot(n)
+-- (0.27.2) what the game looked like just before the last valve was loaded, so /mb undo can put it back. Kept for the
+-- session only, and only for the game it came from.
+local undoState
+local function loadSlot(n, isUndo)
     if not slotSys().states then flash(NOT_ADVANCE) return end
     if linkBusy() then flash("Not while linked") return end
     if gameBusy() then flash("Not in the middle of a round") return end
+    local wasOn = machine ~= nil
     if not machine and not start() then flash("No cartridge") return end
-    local st = gameStates()[n]
+    local st
+    if isUndo then
+        st = undoState and undoState.key == saveKey and undoState.st
+        if not st then flash("Nothing to undo") return end
+    else
+        st = gameStates()[n]
+    end
     if not st then flash(("Valve %d is empty"):format(n)) return end
+    if not isUndo then
     local live = gameRecord()
     -- a valve with a record, on a game that has not published one yet (just switched on or reset): wait for it, or the
     -- check would be skipped. A valve kept before the game had a record counts as 0 (its count started at 0); one from an
     -- older build of the game is then turned away by the machine itself ("the game has changed").
     if st.record ~= nil and live == nil then flash("Let the game start, then load the valve") return end
     if live ~= nil and (st.record or 0) ~= live then flash(RECORD_WORDS[(saveKey or ""):match("^([^@]+)") or ""] or "That valve is from before something that can't be undone") return end
+    end
+    -- keep where the player was, so a load by mistake costs nothing
+    local before
+    if wasOn then
+        local okb, packed = pcall(function() return sys.pack(machine.saveState()) end)
+        if okb then
+            packed.record = gameRecord()
+            if MB.Sound.Song then packed.song = MB.Sound.Song() end
+            before = { key = saveKey, st = packed }
+        end
+    end
     local ok, good, why = pcall(function() return machine.loadState(sys.unpack(st)) end)
     if ok and good then
         if sys.loaded then sys.loaded(machine) end
@@ -812,7 +834,10 @@ local function loadSlot(n)
         pcall(machine.runFrame, true)
         present()
         MB.Sound.Resync(st.song)
-        flash(("Loaded valve %d"):format(n))
+        undoState = before
+        if isUndo then flash("Back to where you were")
+        elseif before then flash(("Loaded valve %d. /mb undo goes back"):format(n))
+        else flash(("Loaded valve %d"):format(n)) end
     else
         flash("Could not load: " .. tostring(ok and why or good))
     end
@@ -1197,8 +1222,35 @@ function MB.OnVolume(steps)
     MB.SetVolumeKnob(v)
     flash(MB.Opt("duck", true) and MB.VolumeText() or "Needs /mb sound duck on")
 end
+-- (0.27.2) empty a valve
+local function emptySlot(n)
+    if not slotSys().states then flash(NOT_ADVANCE) return end
+    saveKey = saveKey or inserted()
+    if not saveKey then flash("No cartridge") return end
+    local states = gameStates(slotSys())
+    if not states[n] then flash(("Valve %d is already empty"):format(n)) return end
+    states[n] = nil
+    flash(("Emptied valve %d"):format(n))
+end
+function MB.UndoLoad() loadSlot(nil, true) end
+
+-- a click on a valve. Loading by click asks first (a slip of the mouse would replace your progress); the F1-F4 keys
+-- load straight away, and both can be undone. Shift-right-click empties a valve.
 function MB.OnMemory(n, save)
-    if save then saveSlot(n) else loadSlot(n) end
+    local ask = MB.Friends and MB.Friends.Ask
+    if save and IsShiftKeyDown and IsShiftKeyDown() then
+        local when = MB.StateInfo(n)
+        if not when then flash(("Valve %d is already empty"):format(n)) return end
+        if ask then ask("valve", ("Empty memory valve %d (saved %s)?\nThis can't be undone."):format(n, when), "Empty", "Not now", function() emptySlot(n) end, nil, 20)
+        else emptySlot(n) end
+    elseif save then saveSlot(n)
+    else
+        local when = MB.StateInfo(n)
+        if when and machine and ask and MB.Opt("askValve", true) then
+            ask("valve", ("Load memory valve %d (saved %s)?\nYour play since then is replaced. /mb undo brings it back."):format(n, when),
+                "Load", "Not now", function() loadSlot(n) end, nil, 20)
+        else loadSlot(n) end
+    end
 end
 
 -- a key, or a controller button (fromPad), went down while the console is open
@@ -1620,6 +1672,18 @@ MB.AddCommand("load", "load [1-4] - load from a memory valve (F1 to F4)", functi
     Print(note or "")
 end)
 
+MB.AddCommand("undo", "undo - go back to where you were before the last memory valve was loaded", function()
+    loadSlot(nil, true)
+    Print(note or "")
+end)
+
+MB.AddCommand("empty", "empty [1-4] - empty a memory valve (Shift+right-click it)", function(rest)
+    local n = tonumber(rest)
+    if not n or n < 1 or n > SLOTS or n % 1 ~= 0 then Print("Which valve? /mb empty 1 to /mb empty " .. SLOTS .. ".") return end
+    emptySlot(n)
+    Print(note or "")
+end)
+
 MB.AddCommand("states", "states - list what the memory valves hold", function()
     saveKey = saveKey or inserted()
     if not saveKey then Print("No cartridge.") return end
@@ -1697,11 +1761,18 @@ local function lastErased() for i = #erasedOrder, 1, -1 do if erased[erasedOrder
 local function cartSys(c) if c.system == "gba" then return MB.AdvanceSystem elseif c.system == "native" then return nil end return GBSYS end
 local function cartStore(c) return c.system == "gba" and MB.Saves().gba or MB.Saves().gb end
 -- (for the settings page) the cartridges that have a save to start over, by name
-function MB.SavedGames()
+-- (0.27.2) withBackups: also a game whose save is gone but has backups, so the backups can still be reached (a save
+-- that was wiped is the moment they are needed)
+function MB.SavedGames(withBackups)
     local t = {}
     for _, c in ipairs(MB.Carts.List()) do
         local key = cartSys(c) and MB.SaveKey(c.id)
-        if key and (cartStore(c)[key] or (saveKey == c.id and machine)) then t[#t + 1] = c end
+        local has = key and (cartStore(c)[key] or (saveKey == c.id and machine))
+        if key and not has and withBackups and MB.SaveCode and MB.SaveCode.Backups then
+            local ok, list = pcall(MB.SaveCode.Backups, key)
+            has = ok and type(list) == "table" and #list > 0
+        end
+        if has then t[#t + 1] = c end
     end
     table.sort(t, function(x, y) return x.name < y.name end)
     return t
